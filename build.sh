@@ -11,7 +11,7 @@ VERS=$(pkg-config --modversion wireshark | cut -d. -f1-2)
 PLUGIN_DIR="$HOME/.local/lib/wireshark/plugins/$VERS/epan"
 
 mkdir -p build
-cmake -S . -B build >/dev/null
+cmake -S . -B build -DCMAKE_EXPORT_COMPILE_COMMANDS=ON >/dev/null
 cmake --build build -j"$(nproc)"
 
 mkdir -p "$PLUGIN_DIR"

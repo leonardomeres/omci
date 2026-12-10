@@ -1,23 +1,5 @@
 /* omci-me-anig.c
  * Per-attribute dissection for the ANI-G Managed Entity (class 263).
- *
- * Attribute names, lengths and value semantics are ported from
- * omci_tools/internal/omci/me.go (DissectAniG) and
- * .../internal/definition/manage_entities.go (class 263) and attributes.go
- * (IsEnabled, PiggybackOption, ArcOption maps) - the project's Go tool, not
- * the older Lua dissectors.
- *
- * One deliberate deviation from me.go: attributes 15/16 (Lower/Upper
- * transmit power threshold) are 1-byte fields per the attribute table, but
- * DissectAniG decodes them with BytesToSignedInt(), which only handles
- * 2-byte input and silently returns 0 for anything else - so that function
- * always reports 0.0 dBm for both, regardless of the real byte. This file
- * decodes the real byte instead, as signed (two's complement) / 2.0 dBm,
- * with the same 0xFF "ONU internal policy" sentinel as attributes 11/12 -
- * confirmed against real traffic (711GE.pcap frame 455, a Set request with
- * Lower=0xE0, Upper=0x14): read unsigned this gives Lower=112.0 > Upper=10.0,
- * nonsensical for a lower/upper pair; read signed it gives Lower=-16.0 <
- * Upper=10.0, consistent. See fmt_anig_power_threshold_dbm() below.
  */
 
 #include "omci-me.h"
