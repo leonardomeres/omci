@@ -279,6 +279,7 @@ dissect_omci(tvbuff_t *tvb, packet_info *pinfo, proto_tree *tree, void *data _U_
      * message type, and it is also the ME class whose attribute table
      * applies to the rest of the content. */
     guint16 effective_me_class = me_class;
+    guint16 effective_me_instance = me_instance;
 
     if (msg_type == OMCI_MT_MIB_UPLOAD_NEXT && ak == 1 && content_len >= 4) {
         proto_item *rep_item;
@@ -287,6 +288,7 @@ dissect_omci(tvbuff_t *tvb, packet_info *pinfo, proto_tree *tree, void *data _U_
         guint16 rep_instance = tvb_get_ntohs(tvb, offset + 2);
 
         effective_me_class = rep_class;
+        effective_me_instance = rep_instance;
 
         rep_item = proto_tree_add_none_format(omci_tree, hf_omci_reported_me_id, tvb,
                                                offset, 4,
@@ -348,13 +350,13 @@ dissect_omci(tvbuff_t *tvb, packet_info *pinfo, proto_tree *tree, void *data _U_
                  ak ? "OLT <-- ONU" : "OLT --> ONU",
                  val_to_str_const(msg_type, omci_message_types, "Unknown"),
                  ak ? "Response" : "Request",
-                 val_to_str_const(me_class, omci_me_class_names, "Unknown"),
-                 me_class, me_instance);
+                 val_to_str_const(effective_me_class, omci_me_class_names, "Unknown"),
+                 effective_me_class, effective_me_instance);
 
     proto_item_append_text(ti, ", %s %s, ME: %s",
                             val_to_str_const(msg_type, omci_message_types, "Unknown"),
                             ak ? "Response" : "Request",
-                            val_to_str_const(me_class, omci_me_class_names, "Unknown"));
+                            val_to_str_const(effective_me_class, omci_me_class_names, "Unknown"));
 
     return tvb_captured_length(tvb);
 }
