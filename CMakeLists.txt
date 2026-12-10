@@ -10,6 +10,7 @@ add_library(omci MODULE
     src/packet-omci-tibit.c
     src/packet-omci-brcm.c
     src/omci-me-anig.c
+    src/omci-me-cardholder.c
 )
 
 target_include_directories(omci PRIVATE ${WIRESHARK_INCLUDE_DIRS})
