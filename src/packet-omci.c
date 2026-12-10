@@ -34,6 +34,24 @@ const omci_attribute_t *omci_me_softwareimage_attributes(void);
 void omci_me_oltg_register(int proto_omci);
 const omci_attribute_t *omci_me_oltg_attributes(void);
 
+void omci_me_macbridgeportdesignationdata_register(int proto_omci);
+const omci_attribute_t *omci_me_macbridgeportdesignationdata_attributes(void);
+
+void omci_me_macbridgeportfiltertabledata_register(int proto_omci);
+const omci_attribute_t *omci_me_macbridgeportfiltertabledata_attributes(void);
+
+void omci_me_macbridgeportfilterpreassigntable_register(int proto_omci);
+const omci_attribute_t *omci_me_macbridgeportfilterpreassigntable_attributes(void);
+
+void omci_me_pptppotsuni_register(int proto_omci);
+const omci_attribute_t *omci_me_pptppotsuni_attributes(void);
+
+void omci_me_pptpvideouni_register(int proto_omci);
+const omci_attribute_t *omci_me_pptpvideouni_attributes(void);
+
+void omci_me_veip_register(int proto_omci);
+const omci_attribute_t *omci_me_veip_attributes(void);
+
 static int proto_omci = -1;
 
 static int hf_omci_trans_corr = -1;
@@ -159,6 +177,12 @@ static const omci_me_entry_t omci_me_table[] = {
     { 6, omci_me_circuitpack_attributes }, /* Circuit Pack */
     { 7, omci_me_softwareimage_attributes }, /* Software Image */
     { 131, omci_me_oltg_attributes }, /* OLT-G */
+    { 48, omci_me_macbridgeportdesignationdata_attributes }, /* MAC bridge port designation data */
+    { 49, omci_me_macbridgeportfiltertabledata_attributes }, /* MAC bridge port filter table data */
+    { 53, omci_me_pptppotsuni_attributes }, /* PPTP POTS UNI */
+    { 79, omci_me_macbridgeportfilterpreassigntable_attributes }, /* MAC bridge port filter preassign table */
+    { 82, omci_me_pptpvideouni_attributes }, /* PPTP Video UNI */
+    { 329, omci_me_veip_attributes }, /* Virtual Ethernet Interface Point */
     { 263, omci_me_anig_attributes }, /* ANI-G */
     { 0, NULL }
 };
@@ -451,6 +475,12 @@ proto_register_omci(void)
     omci_me_circuitpack_register(proto_omci);
     omci_me_softwareimage_register(proto_omci);
     omci_me_oltg_register(proto_omci);
+    omci_me_macbridgeportdesignationdata_register(proto_omci);
+    omci_me_macbridgeportfiltertabledata_register(proto_omci);
+    omci_me_macbridgeportfilterpreassigntable_register(proto_omci);
+    omci_me_pptppotsuni_register(proto_omci);
+    omci_me_pptpvideouni_register(proto_omci);
+    omci_me_veip_register(proto_omci);
     register_dissector("omci", dissect_omci, proto_omci);
 }
 
