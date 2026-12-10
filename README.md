@@ -64,11 +64,3 @@ If this system already has the Lua `omci`/`omci_brcm` dissectors enabled
 (e.g. from `~/Documents/GitHub/omci-wireshark-dissector`), remove or disable
 them first — both register the same protocol short name (`omci`) and
 Wireshark will only use one.
-
-## Credits
-
-ME class names and the three transport encapsulations are ported/adapted
-from this project's own prior work: the Go parser in `omci_tools` and the
-GPLv2-licensed Lua dissectors in `omci-wireshark-dissector`, themselves
-based on the community `omci.lua` (Copyright (C) 2012 Technicolor, Dirk Van
-Aken and Olivier Hardouin).
