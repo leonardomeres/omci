@@ -15,6 +15,12 @@ add_library(omci MODULE
     src/omci-me-circuitpack.c
     src/omci-me-softwareimage.c
     src/omci-me-oltg.c
+    src/omci-me-macbridgeportdesignationdata.c
+    src/omci-me-macbridgeportfiltertabledata.c
+    src/omci-me-macbridgeportfilterpreassigntable.c
+    src/omci-me-pptppotsuni.c
+    src/omci-me-pptpvideouni.c
+    src/omci-me-veip.c
 )
 
 target_include_directories(omci PRIVATE ${WIRESHARK_INCLUDE_DIRS})
