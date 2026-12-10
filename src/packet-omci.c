@@ -11,8 +11,13 @@
 
 #include <epan/packet.h>
 
+#include "omci-me.h"
+
 void proto_register_omci(void);
 void proto_reg_handoff_omci(void);
+
+void omci_me_anig_register(int proto_omci);
+const omci_attribute_t *omci_me_anig_attributes(void);
 
 static int proto_omci = -1;
 
@@ -27,6 +32,8 @@ static int hf_omci_me_class = -1;
 static int hf_omci_me_instance = -1;
 static int hf_omci_content_length = -1;
 static int hf_omci_content = -1;
+static int hf_omci_attr_mask = -1;
+static int hf_omci_attr_requested = -1;
 static int hf_omci_reported_me_id = -1;
 static int hf_omci_reported_me_class = -1;
 static int hf_omci_reported_me_instance = -1;
@@ -36,6 +43,7 @@ static int ett_omci = -1;
 static int ett_omci_msg_type = -1;
 static int ett_omci_me_id = -1;
 static int ett_omci_reported_me = -1;
+static int ett_omci_attributes = -1;
 
 #define OMCI_BASELINE_CONTENT_LEN 32
 #define OMCI_TRAILER_LEN 4
@@ -105,6 +113,69 @@ static const value_string omci_device_ids[] = {
 };
 
 #include "omci-me-class-names.inc"
+
+typedef const omci_attribute_t *(*omci_me_attrs_fn)(void);
+
+typedef struct {
+    guint16 me_class;
+    omci_me_attrs_fn get_attrs;
+} omci_me_entry_t;
+
+/* One line per ME that has an attribute table. */
+static const omci_me_entry_t omci_me_table[] = {
+    { 263, omci_me_anig_attributes }, /* ANI-G */
+    { 0, NULL }
+};
+
+static const omci_attribute_t *
+find_me_attributes(guint16 me_class)
+{
+    const omci_me_entry_t *entry;
+    for (entry = omci_me_table; entry->get_attrs != NULL; entry++) {
+        if (entry->me_class == me_class)
+            return entry->get_attrs();
+    }
+    return NULL;
+}
+
+/* Walks a 16-bit G.988 attribute mask (bit 15 = attribute #1 ... bit 0 =
+ * attribute #16), adding one tree item per set bit using the ME's attribute
+ * table. When show_values is FALSE (a bare Get request), only the attribute
+ * numbers referenced by the mask are shown, since no value bytes follow it. */
+static void
+dissect_omci_attribute_mask(tvbuff_t *tvb, packet_info *pinfo, proto_tree *tree,
+                             guint32 offset, guint32 limit, guint16 mask,
+                             const omci_attribute_t *attrs, gboolean show_values)
+{
+    int i;
+
+    for (i = 0; i < 16; i++) {
+        guint16 length;
+
+        if ((mask & (1 << (15 - i))) == 0)
+            continue;
+
+        if (!show_values) {
+            proto_tree_add_none_format(tree, hf_omci_attr_requested, tvb, offset, 0,
+                                        "Attribute %d requested", i + 1);
+            continue;
+        }
+
+        length = attrs[i].length;
+        if (length == 0 || offset + length > limit)
+            break; /* undescribed attribute slot, or not enough bytes left to continue safely */
+
+        if (attrs[i].formatter) {
+            attrs[i].formatter(tree, tvb, pinfo, offset, length, *attrs[i].hf);
+        } else if (attrs[i].hf != NULL && *attrs[i].hf != -1) {
+            proto_tree_add_item(tree, *attrs[i].hf, tvb, offset, length, ENC_BIG_ENDIAN);
+        } else {
+            proto_tree_add_bytes_format(tree, hf_omci_content, tvb, offset, length,
+                                         NULL, "Attribute %d (%u bytes, undescribed)", i + 1, length);
+        }
+        offset += length;
+    }
+}
 
 static int
 dissect_omci(tvbuff_t *tvb, packet_info *pinfo, proto_tree *tree, void *data _U_)
@@ -183,12 +254,17 @@ dissect_omci(tvbuff_t *tvb, packet_info *pinfo, proto_tree *tree, void *data _U_
     /* MIB Upload Next responses carry the *reported* ME class/instance as the
      * first 4 bytes of their content; that is far more useful to show than the
      * outer header's fixed ME class (ONT Data, instance 0) used for this
-     * message type. */
+     * message type, and it is also the ME class whose attribute table
+     * applies to the rest of the content. */
+    guint16 effective_me_class = me_class;
+
     if (msg_type == OMCI_MT_MIB_UPLOAD_NEXT && ak == 1 && content_len >= 4) {
         proto_item *rep_item;
         proto_tree *rep_tree;
         guint16 rep_class = tvb_get_ntohs(tvb, offset);
         guint16 rep_instance = tvb_get_ntohs(tvb, offset + 2);
+
+        effective_me_class = rep_class;
 
         rep_item = proto_tree_add_none_format(omci_tree, hf_omci_reported_me_id, tvb,
                                                offset, 4,
@@ -201,7 +277,38 @@ dissect_omci(tvbuff_t *tvb, packet_info *pinfo, proto_tree *tree, void *data _U_
     }
 
     if (content_len > 0) {
-        proto_tree_add_item(omci_tree, hf_omci_content, tvb, offset, content_len, ENC_NA);
+        proto_item *content_item = proto_tree_add_item(omci_tree, hf_omci_content, tvb,
+                                                         offset, content_len, ENC_NA);
+        const omci_attribute_t *attrs = find_me_attributes(effective_me_class);
+
+        if (attrs != NULL) {
+            guint32 content_start = offset;
+            guint32 content_end = offset + content_len;
+            guint32 mask_offset = 0;    /* relative to content_start */
+            gboolean have_mask = FALSE;
+            gboolean show_values = TRUE;
+
+            if (msg_type == OMCI_MT_SET && ak == 0) {
+                mask_offset = 0; have_mask = TRUE; show_values = TRUE;
+            } else if (msg_type == OMCI_MT_GET && ak == 0) {
+                mask_offset = 0; have_mask = TRUE; show_values = FALSE;
+            } else if (msg_type == OMCI_MT_GET && ak == 1) {
+                mask_offset = 1; have_mask = TRUE; show_values = TRUE;
+            } else if (msg_type == OMCI_MT_MIB_UPLOAD_NEXT && ak == 1) {
+                mask_offset = 4; have_mask = TRUE; show_values = TRUE;
+            }
+
+            if (have_mask && mask_offset + 2 <= content_len) {
+                guint32 mask_abs_offset = content_start + mask_offset;
+                guint16 mask = tvb_get_ntohs(tvb, mask_abs_offset);
+                proto_tree *attr_tree = proto_item_add_subtree(content_item, ett_omci_attributes);
+
+                proto_tree_add_item(attr_tree, hf_omci_attr_mask, tvb, mask_abs_offset, 2, ENC_BIG_ENDIAN);
+                dissect_omci_attribute_mask(tvb, pinfo, attr_tree, mask_abs_offset + 2, content_end,
+                                             mask, attrs, show_values);
+            }
+        }
+
         offset += content_len;
     }
 
@@ -262,6 +369,12 @@ proto_register_omci(void)
         { &hf_omci_content,
           { "Content", "omci.content", FT_BYTES, BASE_NONE,
             NULL, 0x0, NULL, HFILL } },
+        { &hf_omci_attr_mask,
+          { "Attribute Mask", "omci.attr_mask", FT_UINT16, BASE_HEX,
+            NULL, 0x0, NULL, HFILL } },
+        { &hf_omci_attr_requested,
+          { "Attribute Requested", "omci.attr_requested", FT_NONE, BASE_NONE,
+            NULL, 0x0, NULL, HFILL } },
         { &hf_omci_reported_me_id,
           { "Reported Managed Entity", "omci.reported_me_id", FT_NONE, BASE_NONE,
             NULL, 0x0, NULL, HFILL } },
@@ -281,11 +394,13 @@ proto_register_omci(void)
         &ett_omci_msg_type,
         &ett_omci_me_id,
         &ett_omci_reported_me,
+        &ett_omci_attributes,
     };
 
     proto_omci = proto_register_protocol("OMCI", "OMCI", "omci");
     proto_register_field_array(proto_omci, hf, array_length(hf));
     proto_register_subtree_array(ett, array_length(ett));
+    omci_me_anig_register(proto_omci);
     register_dissector("omci", dissect_omci, proto_omci);
 }
 

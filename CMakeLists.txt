@@ -9,6 +9,7 @@ add_library(omci MODULE
     src/packet-omci.c
     src/packet-omci-tibit.c
     src/packet-omci-brcm.c
+    src/omci-me-anig.c
 )
 
 target_include_directories(omci PRIVATE ${WIRESHARK_INCLUDE_DIRS})
