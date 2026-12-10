@@ -1,0 +1,26 @@
+cmake_minimum_required(VERSION 3.10)
+project(omci_wireshark_plugin C)
+
+find_package(PkgConfig REQUIRED)
+pkg_check_modules(WIRESHARK REQUIRED wireshark)
+
+add_library(omci MODULE
+    src/plugin.c
+    src/packet-omci.c
+    src/packet-omci-tibit.c
+    src/packet-omci-brcm.c
+)
+
+target_include_directories(omci PRIVATE ${WIRESHARK_INCLUDE_DIRS})
+target_compile_options(omci PRIVATE ${WIRESHARK_CFLAGS_OTHER} -Wall -Wextra)
+target_link_libraries(omci PRIVATE ${WIRESHARK_LIBRARIES})
+set_target_properties(omci PROPERTIES PREFIX "" OUTPUT_NAME "omci")
+
+if(NOT DEFINED WIRESHARK_PLUGIN_INSTALL_DIR)
+    pkg_get_variable(WIRESHARK_PLUGIN_INSTALL_DIR wireshark plugindir)
+endif()
+
+message(STATUS "Wireshark plugin dir: ${WIRESHARK_PLUGIN_INSTALL_DIR}")
+
+install(TARGETS omci
+        LIBRARY DESTINATION "${WIRESHARK_PLUGIN_INSTALL_DIR}/epan")

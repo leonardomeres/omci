@@ -1,0 +1,297 @@
+/* packet-omci.c
+ * Dissector for the ITU-T G.988 OMCI (ONT Management and Control Interface) PDU.
+ *
+ * This dissector handles the OMCI message itself: Transaction Correlation ID,
+ * Message Type (with AR/AK flags), Device ID (baseline/extended message set),
+ * Managed Entity Class + Instance, content and trailer. It is registered
+ * directly on ethertype 0x88B5 (OMCI carried bare over Ethernet), and is also
+ * called directly by the TiBIT and Broadcom-Aspen transport dissectors once
+ * they have stripped their own encapsulation.
+ */
+
+#include <epan/packet.h>
+
+void proto_register_omci(void);
+void proto_reg_handoff_omci(void);
+
+static int proto_omci = -1;
+
+static int hf_omci_trans_corr = -1;
+static int hf_omci_msg_type_byte = -1;
+static int hf_omci_ar = -1;
+static int hf_omci_ak = -1;
+static int hf_omci_message_type = -1;
+static int hf_omci_device_id = -1;
+static int hf_omci_me_id = -1;
+static int hf_omci_me_class = -1;
+static int hf_omci_me_instance = -1;
+static int hf_omci_content_length = -1;
+static int hf_omci_content = -1;
+static int hf_omci_reported_me_id = -1;
+static int hf_omci_reported_me_class = -1;
+static int hf_omci_reported_me_instance = -1;
+static int hf_omci_trailer = -1;
+
+static int ett_omci = -1;
+static int ett_omci_msg_type = -1;
+static int ett_omci_me_id = -1;
+static int ett_omci_reported_me = -1;
+
+#define OMCI_BASELINE_CONTENT_LEN 32
+#define OMCI_TRAILER_LEN 4
+
+/* OMCI message type codes, per ITU-T G.988 */
+#define OMCI_MT_CREATE                      4
+#define OMCI_MT_CREATE_COMPLETE_CONNECTION  5
+#define OMCI_MT_DELETE                      6
+#define OMCI_MT_DELETE_COMPLETE_CONNECTION  7
+#define OMCI_MT_SET                         8
+#define OMCI_MT_GET                         9
+#define OMCI_MT_GET_COMPLETE_CONNECTION    10
+#define OMCI_MT_GET_ALL_ALARMS             11
+#define OMCI_MT_GET_ALL_ALARMS_NEXT        12
+#define OMCI_MT_MIB_UPLOAD                 13
+#define OMCI_MT_MIB_UPLOAD_NEXT            14
+#define OMCI_MT_MIB_RESET                  15
+#define OMCI_MT_ALARM                      16
+#define OMCI_MT_ATTRIBUTE_VALUE_CHANGE     17
+#define OMCI_MT_TEST                       18
+#define OMCI_MT_START_SOFTWARE_DOWNLOAD    19
+#define OMCI_MT_DOWNLOAD_SECTION           20
+#define OMCI_MT_END_SOFTWARE_DOWNLOAD      21
+#define OMCI_MT_ACTIVATE_SOFTWARE          22
+#define OMCI_MT_COMMIT_SOFTWARE            23
+#define OMCI_MT_SYNCHRONIZE_TIME           24
+#define OMCI_MT_REBOOT                     25
+#define OMCI_MT_GET_NEXT                   26
+#define OMCI_MT_TEST_RESULT                27
+#define OMCI_MT_GET_CURRENT_DATA           28
+#define OMCI_MT_SET_TABLE                  29
+
+static const value_string omci_message_types[] = {
+    { OMCI_MT_CREATE,                     "Create" },
+    { OMCI_MT_CREATE_COMPLETE_CONNECTION,  "Create Complete Connection" },
+    { OMCI_MT_DELETE,                      "Delete" },
+    { OMCI_MT_DELETE_COMPLETE_CONNECTION,  "Delete Complete Connection" },
+    { OMCI_MT_SET,                         "Set" },
+    { OMCI_MT_GET,                         "Get" },
+    { OMCI_MT_GET_COMPLETE_CONNECTION,     "Get Complete Connection" },
+    { OMCI_MT_GET_ALL_ALARMS,              "Get All Alarms" },
+    { OMCI_MT_GET_ALL_ALARMS_NEXT,         "Get All Alarms Next" },
+    { OMCI_MT_MIB_UPLOAD,                  "MIB Upload" },
+    { OMCI_MT_MIB_UPLOAD_NEXT,             "MIB Upload Next" },
+    { OMCI_MT_MIB_RESET,                   "MIB Reset" },
+    { OMCI_MT_ALARM,                       "Alarm" },
+    { OMCI_MT_ATTRIBUTE_VALUE_CHANGE,      "Attribute Value Change" },
+    { OMCI_MT_TEST,                        "Test" },
+    { OMCI_MT_START_SOFTWARE_DOWNLOAD,     "Start Software Download" },
+    { OMCI_MT_DOWNLOAD_SECTION,            "Download Section" },
+    { OMCI_MT_END_SOFTWARE_DOWNLOAD,       "End Software Download" },
+    { OMCI_MT_ACTIVATE_SOFTWARE,           "Activate Software" },
+    { OMCI_MT_COMMIT_SOFTWARE,             "Commit Software" },
+    { OMCI_MT_SYNCHRONIZE_TIME,            "Synchronize Time" },
+    { OMCI_MT_REBOOT,                      "Reboot" },
+    { OMCI_MT_GET_NEXT,                    "Get Next" },
+    { OMCI_MT_TEST_RESULT,                 "Test Result" },
+    { OMCI_MT_GET_CURRENT_DATA,            "Get Current Data" },
+    { OMCI_MT_SET_TABLE,                   "Set Table" },
+    { 0, NULL }
+};
+
+static const value_string omci_device_ids[] = {
+    { 0x0A, "Baseline Message Set" },
+    { 0x0B, "Extended Message Set" },
+    { 0, NULL }
+};
+
+#include "omci-me-class-names.inc"
+
+static int
+dissect_omci(tvbuff_t *tvb, packet_info *pinfo, proto_tree *tree, void *data _U_)
+{
+    proto_item *ti, *mt_item, *id_item;
+    proto_tree *omci_tree, *id_tree;
+    guint32 offset = 0;
+    guint32 avail;
+    guint8 mt_byte, msg_type, ak, dev_id;
+    guint16 trans_corr, me_class, me_instance;
+    guint32 content_len;
+    gboolean extended;
+
+    static int * const mt_fields[] = {
+        &hf_omci_ar,
+        &hf_omci_ak,
+        &hf_omci_message_type,
+        NULL
+    };
+
+    if (tvb_reported_length(tvb) < 8)
+        return 0;
+
+    col_set_str(pinfo->cinfo, COL_PROTOCOL, "OMCI");
+    col_clear(pinfo->cinfo, COL_INFO);
+
+    ti = proto_tree_add_item(tree, proto_omci, tvb, 0, -1, ENC_NA);
+    omci_tree = proto_item_add_subtree(ti, ett_omci);
+
+    trans_corr = tvb_get_ntohs(tvb, offset);
+    proto_tree_add_uint(omci_tree, hf_omci_trans_corr, tvb, offset, 2, trans_corr);
+    offset += 2;
+
+    /* Message type byte: bit 6 = AR (Acknowledge Request, set on requests),
+     * bit 5 = AK (Acknowledgement, set on responses), bits 0-4 = message type. */
+    mt_byte = tvb_get_guint8(tvb, offset);
+    msg_type = mt_byte & 0x1F;
+    ak = (mt_byte & 0x20) >> 5;
+    mt_item = proto_tree_add_bitmask(omci_tree, tvb, offset, hf_omci_msg_type_byte,
+                                      ett_omci_msg_type, mt_fields, ENC_BIG_ENDIAN);
+    (void) mt_item;
+    offset += 1;
+
+    dev_id = tvb_get_guint8(tvb, offset);
+    extended = (dev_id == 0x0B);
+    proto_tree_add_item(omci_tree, hf_omci_device_id, tvb, offset, 1, ENC_BIG_ENDIAN);
+    offset += 1;
+
+    me_class = tvb_get_ntohs(tvb, offset);
+    me_instance = tvb_get_ntohs(tvb, offset + 2);
+    id_item = proto_tree_add_none_format(omci_tree, hf_omci_me_id, tvb, offset, 4,
+                                          "Managed Entity: %s (%u), Instance %u",
+                                          val_to_str_const(me_class, omci_me_class_names, "Unknown"),
+                                          me_class, me_instance);
+    id_tree = proto_item_add_subtree(id_item, ett_omci_me_id);
+    proto_tree_add_item(id_tree, hf_omci_me_class, tvb, offset, 2, ENC_BIG_ENDIAN);
+    proto_tree_add_uint(id_tree, hf_omci_me_instance, tvb, offset + 2, 2, me_instance);
+    offset += 4;
+
+    if (extended) {
+        if (tvb_reported_length_remaining(tvb, offset) >= 2) {
+            content_len = tvb_get_ntohs(tvb, offset);
+            proto_tree_add_uint(omci_tree, hf_omci_content_length, tvb, offset, 2, content_len);
+            offset += 2;
+        } else {
+            content_len = 0;
+        }
+    } else {
+        content_len = OMCI_BASELINE_CONTENT_LEN;
+    }
+
+    avail = tvb_reported_length_remaining(tvb, offset);
+    if (content_len > avail)
+        content_len = avail;
+
+    /* MIB Upload Next responses carry the *reported* ME class/instance as the
+     * first 4 bytes of their content; that is far more useful to show than the
+     * outer header's fixed ME class (ONT Data, instance 0) used for this
+     * message type. */
+    if (msg_type == OMCI_MT_MIB_UPLOAD_NEXT && ak == 1 && content_len >= 4) {
+        proto_item *rep_item;
+        proto_tree *rep_tree;
+        guint16 rep_class = tvb_get_ntohs(tvb, offset);
+        guint16 rep_instance = tvb_get_ntohs(tvb, offset + 2);
+
+        rep_item = proto_tree_add_none_format(omci_tree, hf_omci_reported_me_id, tvb,
+                                               offset, 4,
+                                               "Reported Managed Entity: %s (%u), Instance %u",
+                                               val_to_str_const(rep_class, omci_me_class_names, "Unknown"),
+                                               rep_class, rep_instance);
+        rep_tree = proto_item_add_subtree(rep_item, ett_omci_reported_me);
+        proto_tree_add_item(rep_tree, hf_omci_reported_me_class, tvb, offset, 2, ENC_BIG_ENDIAN);
+        proto_tree_add_uint(rep_tree, hf_omci_reported_me_instance, tvb, offset + 2, 2, rep_instance);
+    }
+
+    if (content_len > 0) {
+        proto_tree_add_item(omci_tree, hf_omci_content, tvb, offset, content_len, ENC_NA);
+        offset += content_len;
+    }
+
+    avail = tvb_reported_length_remaining(tvb, offset);
+    if (avail > 0) {
+        guint32 trailer_len = (avail < OMCI_TRAILER_LEN) ? avail : OMCI_TRAILER_LEN;
+        proto_tree_add_item(omci_tree, hf_omci_trailer, tvb, offset, trailer_len, ENC_NA);
+    }
+
+    col_add_fstr(pinfo->cinfo, COL_INFO, "%s %s ME=%s(%u) Inst=%u TCI=%u",
+                 val_to_str_const(msg_type, omci_message_types, "Unknown"),
+                 ak ? "Response" : "Request",
+                 val_to_str_const(me_class, omci_me_class_names, "Unknown"),
+                 me_class, me_instance, trans_corr);
+
+    proto_item_append_text(ti, ", %s %s, ME: %s",
+                            val_to_str_const(msg_type, omci_message_types, "Unknown"),
+                            ak ? "Response" : "Request",
+                            val_to_str_const(me_class, omci_me_class_names, "Unknown"));
+
+    return tvb_captured_length(tvb);
+}
+
+void
+proto_register_omci(void)
+{
+    static hf_register_info hf[] = {
+        { &hf_omci_trans_corr,
+          { "Transaction Correlation ID", "omci.trans_corr", FT_UINT16, BASE_DEC,
+            NULL, 0x0, NULL, HFILL } },
+        { &hf_omci_msg_type_byte,
+          { "Message Type Byte", "omci.msg_type_byte", FT_UINT8, BASE_HEX,
+            NULL, 0x0, NULL, HFILL } },
+        { &hf_omci_ar,
+          { "AR (Acknowledge Request)", "omci.ar", FT_BOOLEAN, 8,
+            NULL, 0x40, "Set by the originator to request an acknowledgement", HFILL } },
+        { &hf_omci_ak,
+          { "AK (Acknowledgement)", "omci.ak", FT_BOOLEAN, 8,
+            NULL, 0x20, "Set when this message acknowledges a prior request", HFILL } },
+        { &hf_omci_message_type,
+          { "Message Type", "omci.message_type", FT_UINT8, BASE_DEC,
+            VALS(omci_message_types), 0x1F, NULL, HFILL } },
+        { &hf_omci_device_id,
+          { "Device ID", "omci.device_id", FT_UINT8, BASE_HEX,
+            VALS(omci_device_ids), 0x0, NULL, HFILL } },
+        { &hf_omci_me_id,
+          { "Managed Entity", "omci.me_id", FT_NONE, BASE_NONE,
+            NULL, 0x0, NULL, HFILL } },
+        { &hf_omci_me_class,
+          { "Managed Entity Class", "omci.me_class", FT_UINT16, BASE_DEC,
+            VALS(omci_me_class_names), 0x0, NULL, HFILL } },
+        { &hf_omci_me_instance,
+          { "Managed Entity Instance", "omci.me_instance", FT_UINT16, BASE_DEC,
+            NULL, 0x0, NULL, HFILL } },
+        { &hf_omci_content_length,
+          { "Content Length", "omci.content_length", FT_UINT16, BASE_DEC,
+            NULL, 0x0, "Extended message set content length", HFILL } },
+        { &hf_omci_content,
+          { "Content", "omci.content", FT_BYTES, BASE_NONE,
+            NULL, 0x0, NULL, HFILL } },
+        { &hf_omci_reported_me_id,
+          { "Reported Managed Entity", "omci.reported_me_id", FT_NONE, BASE_NONE,
+            NULL, 0x0, NULL, HFILL } },
+        { &hf_omci_reported_me_class,
+          { "Reported Managed Entity Class", "omci.reported_me_class", FT_UINT16, BASE_DEC,
+            VALS(omci_me_class_names), 0x0, NULL, HFILL } },
+        { &hf_omci_reported_me_instance,
+          { "Reported Managed Entity Instance", "omci.reported_me_instance", FT_UINT16, BASE_DEC,
+            NULL, 0x0, NULL, HFILL } },
+        { &hf_omci_trailer,
+          { "Trailer", "omci.trailer", FT_BYTES, BASE_NONE,
+            NULL, 0x0, NULL, HFILL } },
+    };
+
+    static int *ett[] = {
+        &ett_omci,
+        &ett_omci_msg_type,
+        &ett_omci_me_id,
+        &ett_omci_reported_me,
+    };
+
+    proto_omci = proto_register_protocol("OMCI", "OMCI", "omci");
+    proto_register_field_array(proto_omci, hf, array_length(hf));
+    proto_register_subtree_array(ett, array_length(ett));
+    register_dissector("omci", dissect_omci, proto_omci);
+}
+
+void
+proto_reg_handoff_omci(void)
+{
+    dissector_handle_t omci_handle = find_dissector("omci");
+    dissector_add_uint("ethertype", 0x88B5, omci_handle);
+}
