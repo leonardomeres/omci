@@ -65,33 +65,32 @@ static const value_string anig_arc_option[] = {
 
 /* Attributes 10 (Optical signal level) and 14 (Transmit optical level):
  * signed 16-bit, scaled by 0.002 dBm. */
-static void
+static proto_item *
 fmt_anig_optical_level(proto_tree *tree, tvbuff_t *tvb, packet_info *pinfo _U_,
                         guint32 offset, guint16 length, int hf_attr)
 {
     gint32 raw = (gint16) tvb_get_ntohs(tvb, offset);
     double dbm = raw * 0.002;
-    proto_tree_add_int_format_value(tree, hf_attr, tvb, offset, length, raw,
-                                     "%.3f dBm", dbm);
+    return proto_tree_add_int_format_value(tree, hf_attr, tvb, offset, length, raw,
+                                            "%.3f dBm", dbm);
 }
 
 /* Attributes 11/12 (Lower/Upper optical threshold) and, per this file's
  * header comment, 15/16 (Lower/Upper transmit power threshold): unsigned
  * byte, 0xFF is the "selects the ONU's internal policy" sentinel, otherwise
  * the raw value / 2.0 dBm. */
-static void
+static proto_item *
 fmt_anig_threshold_dbm(proto_tree *tree, tvbuff_t *tvb, packet_info *pinfo _U_,
                         guint32 offset, guint16 length, int hf_attr)
 {
     guint8 raw = tvb_get_guint8(tvb, offset);
 
     if (raw == 0xFF) {
-        proto_tree_add_uint_format_value(tree, hf_attr, tvb, offset, length, raw,
-                                          "Selects ONU's internal policy (0xFF)");
-    } else {
-        proto_tree_add_uint_format_value(tree, hf_attr, tvb, offset, length, raw,
-                                          "%.1f dBm", raw / 2.0);
+        return proto_tree_add_uint_format_value(tree, hf_attr, tvb, offset, length, raw,
+                                                 "Selects ONU's internal policy (0xFF)");
     }
+    return proto_tree_add_uint_format_value(tree, hf_attr, tvb, offset, length, raw,
+                                             "%.1f dBm", raw / 2.0);
 }
 
 /* Attributes 15/16 (Lower/Upper transmit power threshold): signed byte / 2.0
@@ -103,37 +102,35 @@ fmt_anig_threshold_dbm(proto_tree *tree, tvbuff_t *tvb, packet_info *pinfo _U_,
  * BytesToSignedInt(), which only accepts 2-byte input and silently returns 0
  * for these 1-byte attributes - always reporting 0.0 dBm regardless of the
  * real byte, which this avoids. */
-static void
+static proto_item *
 fmt_anig_power_threshold_dbm(proto_tree *tree, tvbuff_t *tvb, packet_info *pinfo _U_,
                               guint32 offset, guint16 length, int hf_attr)
 {
     guint8 raw = tvb_get_guint8(tvb, offset);
 
     if (raw == 0xFF) {
-        proto_tree_add_int_format_value(tree, hf_attr, tvb, offset, length, (gint8) raw,
-                                         "Selects ONU's internal policy (0xFF)");
-    } else {
-        gint8 signed_raw = (gint8) raw;
-        proto_tree_add_int_format_value(tree, hf_attr, tvb, offset, length, signed_raw,
-                                         "%.1f dBm", signed_raw / 2.0);
+        return proto_tree_add_int_format_value(tree, hf_attr, tvb, offset, length, (gint8) raw,
+                                                "Selects ONU's internal policy (0xFF)");
     }
+    gint8 signed_raw = (gint8) raw;
+    return proto_tree_add_int_format_value(tree, hf_attr, tvb, offset, length, signed_raw,
+                                            "%.1f dBm", signed_raw / 2.0);
 }
 
 /* Attribute 13 (ONU response time): unsigned 16-bit nanoseconds, 0 means
  * "not supported". */
-static void
+static proto_item *
 fmt_anig_response_time(proto_tree *tree, tvbuff_t *tvb, packet_info *pinfo _U_,
                         guint32 offset, guint16 length, int hf_attr)
 {
     guint32 raw = tvb_get_ntohs(tvb, offset);
 
     if (raw == 0) {
-        proto_tree_add_uint_format_value(tree, hf_attr, tvb, offset, length, raw,
-                                          "Null, function not supported");
-    } else {
-        proto_tree_add_uint_format_value(tree, hf_attr, tvb, offset, length, raw,
-                                          "%u ns", raw);
+        return proto_tree_add_uint_format_value(tree, hf_attr, tvb, offset, length, raw,
+                                                 "Null, function not supported");
     }
+    return proto_tree_add_uint_format_value(tree, hf_attr, tvb, offset, length, raw,
+                                             "%u ns", raw);
 }
 
 static const omci_attribute_t anig_attrs[16] = {

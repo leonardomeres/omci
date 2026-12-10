@@ -45,6 +45,22 @@ static int ett_omci_me_id = -1;
 static int ett_omci_reported_me = -1;
 static int ett_omci_attributes = -1;
 
+/* BASE_CUSTOM formatter: render the 16-bit attribute mask as a grouped
+ * binary string (e.g. "0000 0000 0100 1100") instead of plain hex, so it's
+ * easy to see at a glance which attributes are set/requested. */
+static void
+attr_mask_format(gchar *buf, guint32 value)
+{
+    int pos = 0;
+
+    for (int bit = 15; bit >= 0; bit--) {
+        buf[pos++] = ((value >> bit) & 1) ? '1' : '0';
+        if (bit % 4 == 0 && bit != 0)
+            buf[pos++] = ' ';
+    }
+    buf[pos] = '\0';
+}
+
 #define OMCI_BASELINE_CONTENT_LEN 32
 #define OMCI_TRAILER_LEN 4
 
@@ -151,6 +167,7 @@ dissect_omci_attribute_mask(tvbuff_t *tvb, packet_info *pinfo, proto_tree *tree,
 
     for (i = 0; i < 16; i++) {
         guint16 length;
+        proto_item *item;
 
         if ((mask & (1 << (15 - i))) == 0)
             continue;
@@ -166,13 +183,14 @@ dissect_omci_attribute_mask(tvbuff_t *tvb, packet_info *pinfo, proto_tree *tree,
             break; /* undescribed attribute slot, or not enough bytes left to continue safely */
 
         if (attrs[i].formatter) {
-            attrs[i].formatter(tree, tvb, pinfo, offset, length, *attrs[i].hf);
+            item = attrs[i].formatter(tree, tvb, pinfo, offset, length, *attrs[i].hf);
         } else if (attrs[i].hf != NULL && *attrs[i].hf != -1) {
-            proto_tree_add_item(tree, *attrs[i].hf, tvb, offset, length, ENC_BIG_ENDIAN);
+            item = proto_tree_add_item(tree, *attrs[i].hf, tvb, offset, length, ENC_BIG_ENDIAN);
         } else {
-            proto_tree_add_bytes_format(tree, hf_omci_content, tvb, offset, length,
-                                         NULL, "Attribute %d (%u bytes, undescribed)", i + 1, length);
+            item = proto_tree_add_bytes_format(tree, hf_omci_content, tvb, offset, length,
+                                                NULL, "%u bytes, undescribed", length);
         }
+        proto_item_prepend_text(item, "(%d): ", i + 1);
         offset += length;
     }
 }
@@ -318,11 +336,16 @@ dissect_omci(tvbuff_t *tvb, packet_info *pinfo, proto_tree *tree, void *data _U_
         proto_tree_add_item(omci_tree, hf_omci_trailer, tvb, offset, trailer_len, ENC_NA);
     }
 
-    col_add_fstr(pinfo->cinfo, COL_INFO, "%s %s ME=%s(%u) Inst=%u TCI=%u",
+    /* OMCI requests always originate at the OLT and responses always
+     * originate at the ONU, regardless of which side actually captured or
+     * forwarded the frame - so direction is derived from AK, not from
+     * Ethernet/IP addresses. Mirrors the arrow shown by the Lua dissector. */
+    col_add_fstr(pinfo->cinfo, COL_INFO, "%s %s %s %s(%u) Inst=%u",
+                 ak ? "OLT <-- ONU" : "OLT --> ONU",
                  val_to_str_const(msg_type, omci_message_types, "Unknown"),
                  ak ? "Response" : "Request",
                  val_to_str_const(me_class, omci_me_class_names, "Unknown"),
-                 me_class, me_instance, trans_corr);
+                 me_class, me_instance);
 
     proto_item_append_text(ti, ", %s %s, ME: %s",
                             val_to_str_const(msg_type, omci_message_types, "Unknown"),
@@ -370,8 +393,8 @@ proto_register_omci(void)
           { "Content", "omci.content", FT_BYTES, BASE_NONE,
             NULL, 0x0, NULL, HFILL } },
         { &hf_omci_attr_mask,
-          { "Attribute Mask", "omci.attr_mask", FT_UINT16, BASE_HEX,
-            NULL, 0x0, NULL, HFILL } },
+          { "Attribute Mask", "omci.attr_mask", FT_UINT16, BASE_CUSTOM,
+            CF_FUNC(attr_mask_format), 0x0, NULL, HFILL } },
         { &hf_omci_attr_requested,
           { "Attribute Requested", "omci.attr_requested", FT_NONE, BASE_NONE,
             NULL, 0x0, NULL, HFILL } },

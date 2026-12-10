@@ -15,8 +15,8 @@
 
 #include <epan/packet.h>
 
-typedef void (*omci_attr_formatter_t)(proto_tree *tree, tvbuff_t *tvb, packet_info *pinfo,
-                                       guint32 offset, guint16 length, int hf_attr);
+typedef proto_item *(*omci_attr_formatter_t)(proto_tree *tree, tvbuff_t *tvb, packet_info *pinfo,
+                                              guint32 offset, guint16 length, int hf_attr);
 
 typedef struct {
     int *hf;                         /* &hf_xxx; read *after* proto_register_field_array
