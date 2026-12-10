@@ -11,6 +11,10 @@ add_library(omci MODULE
     src/packet-omci-brcm.c
     src/omci-me-anig.c
     src/omci-me-cardholder.c
+    src/omci-me-ontdata.c
+    src/omci-me-circuitpack.c
+    src/omci-me-softwareimage.c
+    src/omci-me-oltg.c
 )
 
 target_include_directories(omci PRIVATE ${WIRESHARK_INCLUDE_DIRS})

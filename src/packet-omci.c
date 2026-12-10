@@ -22,6 +22,18 @@ const omci_attribute_t *omci_me_anig_attributes(void);
 void omci_me_cardholder_register(int proto_omci);
 const omci_attribute_t *omci_me_cardholder_attributes(void);
 
+void omci_me_ontdata_register(int proto_omci);
+const omci_attribute_t *omci_me_ontdata_attributes(void);
+
+void omci_me_circuitpack_register(int proto_omci);
+const omci_attribute_t *omci_me_circuitpack_attributes(void);
+
+void omci_me_softwareimage_register(int proto_omci);
+const omci_attribute_t *omci_me_softwareimage_attributes(void);
+
+void omci_me_oltg_register(int proto_omci);
+const omci_attribute_t *omci_me_oltg_attributes(void);
+
 static int proto_omci = -1;
 
 static int hf_omci_trans_corr = -1;
@@ -142,7 +154,11 @@ typedef struct {
 
 /* One line per ME that has an attribute table. */
 static const omci_me_entry_t omci_me_table[] = {
+    { 2, omci_me_ontdata_attributes }, /* ONT Data */
     { 5, omci_me_cardholder_attributes }, /* Cardholder */
+    { 6, omci_me_circuitpack_attributes }, /* Circuit Pack */
+    { 7, omci_me_softwareimage_attributes }, /* Software Image */
+    { 131, omci_me_oltg_attributes }, /* OLT-G */
     { 263, omci_me_anig_attributes }, /* ANI-G */
     { 0, NULL }
 };
@@ -431,6 +447,10 @@ proto_register_omci(void)
     proto_register_subtree_array(ett, array_length(ett));
     omci_me_anig_register(proto_omci);
     omci_me_cardholder_register(proto_omci);
+    omci_me_ontdata_register(proto_omci);
+    omci_me_circuitpack_register(proto_omci);
+    omci_me_softwareimage_register(proto_omci);
+    omci_me_oltg_register(proto_omci);
     register_dissector("omci", dissect_omci, proto_omci);
 }
 

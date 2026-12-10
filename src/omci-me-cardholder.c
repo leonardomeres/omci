@@ -1,10 +1,5 @@
 /* omci-me-cardholder.c
  * Per-attribute dissection for the Cardholder Managed Entity (class 5).
- *
- * Cardholder has no DissectCardholder function in omci_tools' me.go (only a
- * bare name+length entry in manage_entities.go), so attribute value
- * semantics here are ported from the Lua dissector instead of the usual Go
- * source of truth.
  */
 
 #include "omci-me.h"
