@@ -21,6 +21,13 @@ add_library(omci MODULE
     src/omci-me-pptppotsuni.c
     src/omci-me-pptpvideouni.c
     src/omci-me-veip.c
+    src/omci-me-gemportpmhistorydata.c
+    src/omci-me-galtdmprofile.c
+    src/omci-me-thresholddata1.c
+    src/omci-me-thresholddata2.c
+    src/omci-me-protectiondata.c
+    src/omci-me-portmappingpackageg.c
+    src/omci-me-dot1ratelimiter.c
 )
 
 target_include_directories(omci PRIVATE ${WIRESHARK_INCLUDE_DIRS})

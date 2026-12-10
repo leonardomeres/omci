@@ -52,6 +52,27 @@ const omci_attribute_t *omci_me_pptpvideouni_attributes(void);
 void omci_me_veip_register(int proto_omci);
 const omci_attribute_t *omci_me_veip_attributes(void);
 
+void omci_me_gemportpmhistorydata_register(int proto_omci);
+const omci_attribute_t *omci_me_gemportpmhistorydata_attributes(void);
+
+void omci_me_galtdmprofile_register(int proto_omci);
+const omci_attribute_t *omci_me_galtdmprofile_attributes(void);
+
+void omci_me_thresholddata1_register(int proto_omci);
+const omci_attribute_t *omci_me_thresholddata1_attributes(void);
+
+void omci_me_thresholddata2_register(int proto_omci);
+const omci_attribute_t *omci_me_thresholddata2_attributes(void);
+
+void omci_me_protectiondata_register(int proto_omci);
+const omci_attribute_t *omci_me_protectiondata_attributes(void);
+
+void omci_me_portmappingpackageg_register(int proto_omci);
+const omci_attribute_t *omci_me_portmappingpackageg_attributes(void);
+
+void omci_me_dot1ratelimiter_register(int proto_omci);
+const omci_attribute_t *omci_me_dot1ratelimiter_attributes(void);
+
 static int proto_omci = -1;
 
 static int hf_omci_trans_corr = -1;
@@ -183,6 +204,13 @@ static const omci_me_entry_t omci_me_table[] = {
     { 79, omci_me_macbridgeportfilterpreassigntable_attributes }, /* MAC bridge port filter preassign table */
     { 82, omci_me_pptpvideouni_attributes }, /* PPTP Video UNI */
     { 329, omci_me_veip_attributes }, /* Virtual Ethernet Interface Point */
+    { 267, omci_me_gemportpmhistorydata_attributes }, /* GEM Port PM History Data */
+    { 271, omci_me_galtdmprofile_attributes }, /* GAL TDM profile */
+    { 273, omci_me_thresholddata1_attributes }, /* Threshold Data 1 */
+    { 274, omci_me_thresholddata2_attributes }, /* Threshold Data 2 */
+    { 279, omci_me_protectiondata_attributes }, /* Protection data */
+    { 297, omci_me_portmappingpackageg_attributes }, /* Port mapping package-G */
+    { 298, omci_me_dot1ratelimiter_attributes }, /* Dot1 rate limiter */
     { 263, omci_me_anig_attributes }, /* ANI-G */
     { 0, NULL }
 };
@@ -481,6 +509,13 @@ proto_register_omci(void)
     omci_me_pptppotsuni_register(proto_omci);
     omci_me_pptpvideouni_register(proto_omci);
     omci_me_veip_register(proto_omci);
+    omci_me_gemportpmhistorydata_register(proto_omci);
+    omci_me_galtdmprofile_register(proto_omci);
+    omci_me_thresholddata1_register(proto_omci);
+    omci_me_thresholddata2_register(proto_omci);
+    omci_me_protectiondata_register(proto_omci);
+    omci_me_portmappingpackageg_register(proto_omci);
+    omci_me_dot1ratelimiter_register(proto_omci);
     register_dissector("omci", dissect_omci, proto_omci);
 }
 
