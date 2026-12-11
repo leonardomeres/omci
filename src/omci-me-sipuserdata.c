@@ -6,6 +6,8 @@
 #include "omci-me.h"
 
 void omci_me_sipuserdata_register(int proto_omci);
+guint omci_me_sipuserdata_resolve_pointer(const guint32 raw_attrs[16],
+                                           omci_pointer_t out[OMCI_MAX_POINTERS_PER_ME]);
 const omci_attribute_t *omci_me_sipuserdata_attributes(void);
 
 static int hf_sipuserdata_sip_agent_pointer = -1;
@@ -142,4 +144,86 @@ omci_me_sipuserdata_register(int proto_omci)
     };
 
     proto_register_field_array(proto_omci, hf, array_length(hf));
+}
+
+/* Attribute 1 (SIP agent pointer) -> SIP agent config data (150);
+ * attribute 2 (AOR pointer) -> Large string (157); attribute 4 (User
+ * authentication) -> Authentication security method (148); attribute 5
+ * (Voicemail server pointer) -> Network address (137); attribute 7
+ * (Network dial plan pointer) -> Network dial plan table (145); attribute
+ * 8 (App service profile pointer) -> VoIP application service profile
+ * (146); attribute 9 (Feature access codes pointer) -> VoIP feature
+ * access codes (147, not independently dissected by this plugin - shows
+ * as a phantom node in complete mode); attribute 10 (PPTP pointer) ->
+ * PPTP POTS UNI (53). Mirrors omci_tools' DissectSipUserData. */
+guint
+omci_me_sipuserdata_resolve_pointer(const guint32 raw_attrs[16], omci_pointer_t out[OMCI_MAX_POINTERS_PER_ME])
+{
+    guint n = 0;
+
+    if (raw_attrs[0] != OMCI_RAW_UNSET && !omci_pointer_is_null(raw_attrs[0])) {
+        out[n].target_me_class = 150;
+        out[n].target_instance = (guint16) raw_attrs[0];
+        out[n].explicit_pointer = TRUE;
+        out[n].direction = OMCI_PTR_DIR_NONE;
+        out[n].source_attr = 1;
+        n++;
+    }
+    if (raw_attrs[1] != OMCI_RAW_UNSET && !omci_pointer_is_null(raw_attrs[1])) {
+        out[n].target_me_class = 157;
+        out[n].target_instance = (guint16) raw_attrs[1];
+        out[n].explicit_pointer = TRUE;
+        out[n].direction = OMCI_PTR_DIR_NONE;
+        out[n].source_attr = 2;
+        n++;
+    }
+    if (raw_attrs[3] != OMCI_RAW_UNSET && !omci_pointer_is_null(raw_attrs[3])) {
+        out[n].target_me_class = 148;
+        out[n].target_instance = (guint16) raw_attrs[3];
+        out[n].explicit_pointer = TRUE;
+        out[n].direction = OMCI_PTR_DIR_NONE;
+        out[n].source_attr = 4;
+        n++;
+    }
+    if (raw_attrs[4] != OMCI_RAW_UNSET && !omci_pointer_is_null(raw_attrs[4])) {
+        out[n].target_me_class = 137;
+        out[n].target_instance = (guint16) raw_attrs[4];
+        out[n].explicit_pointer = TRUE;
+        out[n].direction = OMCI_PTR_DIR_NONE;
+        out[n].source_attr = 5;
+        n++;
+    }
+    if (raw_attrs[6] != OMCI_RAW_UNSET && !omci_pointer_is_null(raw_attrs[6])) {
+        out[n].target_me_class = 145;
+        out[n].target_instance = (guint16) raw_attrs[6];
+        out[n].explicit_pointer = TRUE;
+        out[n].direction = OMCI_PTR_DIR_NONE;
+        out[n].source_attr = 7;
+        n++;
+    }
+    if (raw_attrs[7] != OMCI_RAW_UNSET && !omci_pointer_is_null(raw_attrs[7])) {
+        out[n].target_me_class = 146;
+        out[n].target_instance = (guint16) raw_attrs[7];
+        out[n].explicit_pointer = TRUE;
+        out[n].direction = OMCI_PTR_DIR_NONE;
+        out[n].source_attr = 8;
+        n++;
+    }
+    if (raw_attrs[8] != OMCI_RAW_UNSET && !omci_pointer_is_null(raw_attrs[8])) {
+        out[n].target_me_class = 147;
+        out[n].target_instance = (guint16) raw_attrs[8];
+        out[n].explicit_pointer = TRUE;
+        out[n].direction = OMCI_PTR_DIR_NONE;
+        out[n].source_attr = 9;
+        n++;
+    }
+    if (raw_attrs[9] != OMCI_RAW_UNSET && !omci_pointer_is_null(raw_attrs[9])) {
+        out[n].target_me_class = 53;
+        out[n].target_instance = (guint16) raw_attrs[9];
+        out[n].explicit_pointer = TRUE;
+        out[n].direction = OMCI_PTR_DIR_NONE;
+        out[n].source_attr = 10;
+        n++;
+    }
+    return n;
 }

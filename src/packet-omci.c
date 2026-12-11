@@ -296,6 +296,46 @@ guint omci_me_ipv6hostconfigdata_resolve_pointer(const guint32 raw_attrs[16],
                                                   omci_pointer_t out[OMCI_MAX_POINTERS_PER_ME]);
 guint omci_me_trafficschedulerg_resolve_pointer(const guint32 raw_attrs[16],
                                                  omci_pointer_t out[OMCI_MAX_POINTERS_PER_ME]);
+guint omci_me_ethernetpmhistorydata_resolve_pointer(const guint32 raw_attrs[16],
+                                                     omci_pointer_t out[OMCI_MAX_POINTERS_PER_ME]);
+guint omci_me_macbridgepmhistorydata_resolve_pointer(const guint32 raw_attrs[16],
+                                                      omci_pointer_t out[OMCI_MAX_POINTERS_PER_ME]);
+guint omci_me_macbridgeportpmhistorydata_resolve_pointer(const guint32 raw_attrs[16],
+                                                          omci_pointer_t out[OMCI_MAX_POINTERS_PER_ME]);
+guint omci_me_ethernetpmhistorydata2_resolve_pointer(const guint32 raw_attrs[16],
+                                                      omci_pointer_t out[OMCI_MAX_POINTERS_PER_ME]);
+guint omci_me_callcontrolpmhistorydata_resolve_pointer(const guint32 raw_attrs[16],
+                                                         omci_pointer_t out[OMCI_MAX_POINTERS_PER_ME]);
+guint omci_me_ethernetpmhistorydata3_resolve_pointer(const guint32 raw_attrs[16],
+                                                      omci_pointer_t out[OMCI_MAX_POINTERS_PER_ME]);
+guint omci_me_tcpudpconfigdata_resolve_pointer(const guint32 raw_attrs[16],
+                                                omci_pointer_t out[OMCI_MAX_POINTERS_PER_ME]);
+guint omci_me_networkaddress_resolve_pointer(const guint32 raw_attrs[16],
+                                              omci_pointer_t out[OMCI_MAX_POINTERS_PER_ME]);
+guint omci_me_voipconfigdata_resolve_pointer(const guint32 raw_attrs[16],
+                                              omci_pointer_t out[OMCI_MAX_POINTERS_PER_ME]);
+guint omci_me_voipvoicectp_resolve_pointer(const guint32 raw_attrs[16],
+                                           omci_pointer_t out[OMCI_MAX_POINTERS_PER_ME]);
+guint omci_me_voipmediaprofile_resolve_pointer(const guint32 raw_attrs[16],
+                                                omci_pointer_t out[OMCI_MAX_POINTERS_PER_ME]);
+guint omci_me_rtpprofiledata_resolve_pointer(const guint32 raw_attrs[16],
+                                              omci_pointer_t out[OMCI_MAX_POINTERS_PER_ME]);
+guint omci_me_voipapplicationserviceprofile_resolve_pointer(const guint32 raw_attrs[16],
+                                                              omci_pointer_t out[OMCI_MAX_POINTERS_PER_ME]);
+guint omci_me_sipagentconfigdata_resolve_pointer(const guint32 raw_attrs[16],
+                                                  omci_pointer_t out[OMCI_MAX_POINTERS_PER_ME]);
+guint omci_me_sipuserdata_resolve_pointer(const guint32 raw_attrs[16],
+                                           omci_pointer_t out[OMCI_MAX_POINTERS_PER_ME]);
+guint omci_me_unig_resolve_pointer(const guint32 raw_attrs[16],
+                                    omci_pointer_t out[OMCI_MAX_POINTERS_PER_ME]);
+guint omci_me_dot1xconfigurationprofile_resolve_pointer(const guint32 raw_attrs[16],
+                                                          omci_pointer_t out[OMCI_MAX_POINTERS_PER_ME]);
+guint omci_me_dot1ratelimiter_resolve_pointer(const guint32 raw_attrs[16],
+                                               omci_pointer_t out[OMCI_MAX_POINTERS_PER_ME]);
+guint omci_me_dot1agmep_resolve_pointer(const guint32 raw_attrs[16],
+                                         omci_pointer_t out[OMCI_MAX_POINTERS_PER_ME]);
+guint omci_me_multicastsubscriberconfiginfo_resolve_pointer(const guint32 raw_attrs[16],
+                                                              omci_pointer_t out[OMCI_MAX_POINTERS_PER_ME]);
 
 static int proto_omci = -1;
 
@@ -574,6 +614,26 @@ static const omci_me_pointer_entry_t omci_me_pointer_table[] = {
     { 329, omci_me_veip_resolve_pointer },
     { 347, omci_me_ipv6hostconfigdata_resolve_pointer },
     { 278, omci_me_trafficschedulerg_resolve_pointer },
+    { 24,  omci_me_ethernetpmhistorydata_resolve_pointer },
+    { 51,  omci_me_macbridgepmhistorydata_resolve_pointer },
+    { 52,  omci_me_macbridgeportpmhistorydata_resolve_pointer },
+    { 89,  omci_me_ethernetpmhistorydata2_resolve_pointer },
+    { 140, omci_me_callcontrolpmhistorydata_resolve_pointer },
+    { 296, omci_me_ethernetpmhistorydata3_resolve_pointer },
+    { 136, omci_me_tcpudpconfigdata_resolve_pointer },
+    { 137, omci_me_networkaddress_resolve_pointer },
+    { 138, omci_me_voipconfigdata_resolve_pointer },
+    { 139, omci_me_voipvoicectp_resolve_pointer },
+    { 142, omci_me_voipmediaprofile_resolve_pointer },
+    { 143, omci_me_rtpprofiledata_resolve_pointer },
+    { 146, omci_me_voipapplicationserviceprofile_resolve_pointer },
+    { 150, omci_me_sipagentconfigdata_resolve_pointer },
+    { 153, omci_me_sipuserdata_resolve_pointer },
+    { 264, omci_me_unig_resolve_pointer },
+    { 291, omci_me_dot1xconfigurationprofile_resolve_pointer },
+    { 298, omci_me_dot1ratelimiter_resolve_pointer },
+    { 302, omci_me_dot1agmep_resolve_pointer },
+    { 310, omci_me_multicastsubscriberconfiginfo_resolve_pointer },
     { 0, NULL }
 };
 

@@ -73,6 +73,31 @@ retarget_ipv6_host_config(omci_pointer_t *ptr)
         ptr->target_me_class = 347;
 }
 
+/* G.988 defines a number of MEs purely by "this instance shares its
+ * instance number with an instance of some other, fixed ME class" - no
+ * attribute carries the target, so (like class 84 below) these are
+ * synthesized centrally rather than through any ME's own
+ * omci_pointer_resolver_t. Ported from the equivalent same-instance
+ * special cases in omci_tools/internal/omci/me.go. */
+typedef struct {
+    guint16  me_class;
+    guint16  target_class;
+    gboolean explicit_pointer;
+} same_instance_rule_t;
+
+static const same_instance_rule_t same_instance_rules[] = {
+    {  24, 11, FALSE }, /* EthernetPmHistoryData -> PptpEthernetUni */
+    {  51, 45, FALSE }, /* MacBridgePmHistoryData -> MacBridgeServiceProfile */
+    {  52, 47, FALSE }, /* MacBridgePortPmHistoryData -> MacBridgePortConfigData */
+    {  79, 47, FALSE }, /* MacBridgePortFilterPreAssignTable -> MacBridgePortConfigData */
+    {  82,  6, FALSE }, /* PptpVideoUni -> CircuitPack */
+    {  89, 11, FALSE }, /* EthernetPmHistoryData2 -> PptpEthernetUni */
+    { 140, 53, FALSE }, /* CallControlPmHistoryData -> PptpPotsUni */
+    { 141, 53, FALSE }, /* VoipLineStatus -> PptpPotsUni */
+    { 144, 53, FALSE }, /* RtpPMMonitorHistData -> PptpPotsUni */
+    { 296, 11, TRUE  }, /* EthernetPMHistoryData3 -> PptpEthernetUni (omci_tools marks this one explicit, unlike the other PM history MEs above) */
+};
+
 static omci_me_instance_t *
 get_or_create_instance(guint16 me_class, guint16 me_instance)
 {
@@ -131,6 +156,41 @@ merge_pointers(omci_me_instance_t *inst, const omci_pointer_t *incoming, guint i
     }
 }
 
+/* UNI-G (264) has an implicit same-instance pointer to *whichever* of
+ * PPTP Ethernet UNI (11) or PPTP POTS UNI (53) exists at that instance
+ * number - unlike the fixed-target rules above, this needs to check the
+ * store for which sibling actually exists, and (like
+ * retarget_ipv6_host_config) must be re-evaluated whenever either side
+ * shows up, regardless of arrival order. Mirrors omci_tools' DissectUniG. */
+static void
+sync_unig_pointer(guint16 instance)
+{
+    static const guint16 uni_classes[] = { 11, 53 };
+    omci_me_instance_t *unig;
+    guint i;
+
+    if (relationship_store == NULL)
+        return;
+
+    unig = (omci_me_instance_t *) wmem_map_lookup(relationship_store,
+               GUINT_TO_POINTER(instance_key(264, instance)));
+    if (unig == NULL)
+        return;
+
+    for (i = 0; i < G_N_ELEMENTS(uni_classes); i++) {
+        if (wmem_map_lookup(relationship_store, GUINT_TO_POINTER(instance_key(uni_classes[i], instance))) != NULL) {
+            omci_pointer_t implicit = { 0 };
+            implicit.target_me_class = uni_classes[i];
+            implicit.target_instance = instance;
+            implicit.explicit_pointer = FALSE;
+            implicit.direction = OMCI_PTR_DIR_NONE;
+            implicit.source_attr = 0;
+            merge_pointers(unig, &implicit, 1);
+            return;
+        }
+    }
+}
+
 static tap_packet_status
 relationship_packet_cb(void *tapdata _U_, packet_info *pinfo _U_, epan_dissect_t *edt _U_,
                         const void *data, tap_flags_t flags _U_)
@@ -182,9 +242,49 @@ relationship_packet_cb(void *tapdata _U_, packet_info *pinfo _U_, epan_dissect_t
         merge_pointers(inst, &implicit, 1);
     }
 
+    /* The fixed-target same-instance-number MEs (PM history/status MEs
+     * pointing at the UNI or bridge port they measure, etc.) - see
+     * same_instance_rules' comment above. */
+    for (i = 0; i < G_N_ELEMENTS(same_instance_rules); i++) {
+        if (tap_data->me_class == same_instance_rules[i].me_class) {
+            omci_pointer_t implicit = { 0 };
+            implicit.target_me_class = same_instance_rules[i].target_class;
+            implicit.target_instance = tap_data->me_instance;
+            implicit.explicit_pointer = same_instance_rules[i].explicit_pointer;
+            implicit.direction = OMCI_PTR_DIR_NONE;
+            implicit.source_attr = 0;
+            merge_pointers(inst, &implicit, 1);
+            break;
+        }
+    }
+
+    /* Multicast Subscriber Config Info (310) and Multicast Subscriber
+     * Monitor (311) each have an implicit same-instance pointer whose
+     * *target class* (not just whether it exists) depends on attribute 1's
+     * own raw value: 802.1p Mapper Service Profile (130) when attribute 1
+     * reads 1, else MAC Bridge Port Config Data (47). Mirrors
+     * omci_tools' DissectMulticastSubscriberConfigInfo/-Monitor. */
+    if (tap_data->me_class == 310 || tap_data->me_class == 311) {
+        omci_pointer_t implicit = { 0 };
+        guint32 attr1 = (tap_data->raw_attrs[0] != OMCI_RAW_UNSET) ? tap_data->raw_attrs[0] : inst->raw_attrs[0];
+        implicit.target_me_class = (attr1 == 1) ? 130 : 47;
+        implicit.target_instance = tap_data->me_instance;
+        implicit.explicit_pointer = FALSE;
+        implicit.direction = OMCI_PTR_DIR_NONE;
+        implicit.source_attr = 0;
+        merge_pointers(inst, &implicit, 1);
+    }
+
     for (i = 0; i < 16; i++)
         if (tap_data->raw_attrs[i] != OMCI_RAW_UNSET)
             inst->raw_attrs[i] = tap_data->raw_attrs[i];
+
+    /* UniG's pointer (see sync_unig_pointer's comment) depends on which
+     * of its two possible siblings exists; re-evaluate it whenever any of
+     * the three classes involved is (re-)seen, regardless of arrival
+     * order. */
+    if (tap_data->me_class == 264 || tap_data->me_class == 11 || tap_data->me_class == 53)
+        sync_unig_pointer(tap_data->me_instance);
 
     /* The override above can only fire once the pointed-to 347 instance
      * has itself been seen. If this message *is* that instance, re-check

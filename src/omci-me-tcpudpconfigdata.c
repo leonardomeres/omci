@@ -7,6 +7,8 @@
 #include <epan/ipproto.h>
 
 void omci_me_tcpudpconfigdata_register(int proto_omci);
+guint omci_me_tcpudpconfigdata_resolve_pointer(const guint32 raw_attrs[16],
+                                                omci_pointer_t out[OMCI_MAX_POINTERS_PER_ME]);
 const omci_attribute_t *omci_me_tcpudpconfigdata_attributes(void);
 
 static int hf_tcpudpconfigdata_port_id = -1;
@@ -58,4 +60,22 @@ omci_me_tcpudpconfigdata_register(int proto_omci)
     };
 
     proto_register_field_array(proto_omci, hf, array_length(hf));
+}
+
+/* Attribute 4 (IP host pointer) -> IP host config data (134) (upgraded to
+ * IPv6 Host Config Data (347) centrally, see
+ * omci-relationship.c:retarget_ipv6_host_config()). Mirrors omci_tools'
+ * DissectTcpUdpConfigData. */
+guint
+omci_me_tcpudpconfigdata_resolve_pointer(const guint32 raw_attrs[16], omci_pointer_t out[OMCI_MAX_POINTERS_PER_ME])
+{
+    if (raw_attrs[3] == OMCI_RAW_UNSET || omci_pointer_is_null(raw_attrs[3]))
+        return 0;
+
+    out[0].target_me_class = 134;
+    out[0].target_instance = (guint16) raw_attrs[3];
+    out[0].explicit_pointer = TRUE;
+    out[0].direction = OMCI_PTR_DIR_NONE;
+    out[0].source_attr = 4;
+    return 1;
 }

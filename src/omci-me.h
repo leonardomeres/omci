@@ -40,7 +40,7 @@ typedef struct {
  * pointer attribute, which G.988 always defines as a 2-byte ME instance
  * number). */
 #define OMCI_RAW_UNSET           0xFFFFFFFFU
-#define OMCI_MAX_POINTERS_PER_ME 6
+#define OMCI_MAX_POINTERS_PER_ME 10
 
 typedef enum {
     OMCI_PTR_DIR_NONE = 0,

@@ -6,6 +6,8 @@
 #include "omci-me.h"
 
 void omci_me_voipapplicationserviceprofile_register(int proto_omci);
+guint omci_me_voipapplicationserviceprofile_resolve_pointer(const guint32 raw_attrs[16],
+                                                             omci_pointer_t out[OMCI_MAX_POINTERS_PER_ME]);
 const omci_attribute_t *omci_me_voipapplicationserviceprofile_attributes(void);
 
 static int hf_voipapplicationserviceprofile_cid_features = -1;
@@ -218,4 +220,36 @@ omci_me_voipapplicationserviceprofile_register(int proto_omci)
     };
 
     proto_register_field_array(proto_omci, hf, array_length(hf));
+}
+
+/* Attributes 6, 7, 8 (URI pointers) -> Network address (137), each
+ * independently; attribute 10 (IP host config pointer) -> IP host config
+ * data (134). Mirrors omci_tools' DissectVoipAppServiceProfile. */
+guint
+omci_me_voipapplicationserviceprofile_resolve_pointer(const guint32 raw_attrs[16], omci_pointer_t out[OMCI_MAX_POINTERS_PER_ME])
+{
+    guint n = 0;
+    static const guint uri_attrs[] = { 6, 7, 8 };
+    guint i;
+
+    for (i = 0; i < G_N_ELEMENTS(uri_attrs); i++) {
+        guint idx = uri_attrs[i] - 1;
+        if (raw_attrs[idx] != OMCI_RAW_UNSET && !omci_pointer_is_null(raw_attrs[idx])) {
+            out[n].target_me_class = 137;
+            out[n].target_instance = (guint16) raw_attrs[idx];
+            out[n].explicit_pointer = TRUE;
+            out[n].direction = OMCI_PTR_DIR_NONE;
+            out[n].source_attr = (guint8) uri_attrs[i];
+            n++;
+        }
+    }
+    if (raw_attrs[9] != OMCI_RAW_UNSET && !omci_pointer_is_null(raw_attrs[9])) {
+        out[n].target_me_class = 134;
+        out[n].target_instance = (guint16) raw_attrs[9];
+        out[n].explicit_pointer = TRUE;
+        out[n].direction = OMCI_PTR_DIR_NONE;
+        out[n].source_attr = 10;
+        n++;
+    }
+    return n;
 }

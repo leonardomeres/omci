@@ -6,6 +6,8 @@
 #include "omci-me.h"
 
 void omci_me_voipmediaprofile_register(int proto_omci);
+guint omci_me_voipmediaprofile_resolve_pointer(const guint32 raw_attrs[16],
+                                                omci_pointer_t out[OMCI_MAX_POINTERS_PER_ME]);
 const omci_attribute_t *omci_me_voipmediaprofile_attributes(void);
 
 static int hf_voipmediaprofile_fax_mode = -1;
@@ -156,4 +158,31 @@ omci_me_voipmediaprofile_register(int proto_omci)
     };
 
     proto_register_field_array(proto_omci, hf, array_length(hf));
+}
+
+/* Attribute 2 (Voice service profile pointer) -> Voice service profile
+ * (58); attribute 16 (RTP profile pointer) -> RTP profile data (143).
+ * Mirrors omci_tools' DissectVoipMediaProfile. */
+guint
+omci_me_voipmediaprofile_resolve_pointer(const guint32 raw_attrs[16], omci_pointer_t out[OMCI_MAX_POINTERS_PER_ME])
+{
+    guint n = 0;
+
+    if (raw_attrs[1] != OMCI_RAW_UNSET && !omci_pointer_is_null(raw_attrs[1])) {
+        out[n].target_me_class = 58;
+        out[n].target_instance = (guint16) raw_attrs[1];
+        out[n].explicit_pointer = TRUE;
+        out[n].direction = OMCI_PTR_DIR_NONE;
+        out[n].source_attr = 2;
+        n++;
+    }
+    if (raw_attrs[15] != OMCI_RAW_UNSET && !omci_pointer_is_null(raw_attrs[15])) {
+        out[n].target_me_class = 143;
+        out[n].target_instance = (guint16) raw_attrs[15];
+        out[n].explicit_pointer = TRUE;
+        out[n].direction = OMCI_PTR_DIR_NONE;
+        out[n].source_attr = 16;
+        n++;
+    }
+    return n;
 }
