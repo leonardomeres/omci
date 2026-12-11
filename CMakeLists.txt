@@ -60,6 +60,16 @@ add_library(omci MODULE
     src/omci-me-sipagentconfigdata.c
     src/omci-me-sipuserdata.c
     src/omci-me-ipv6hostconfigdata.c
+    src/omci-me-largestring.c
+    src/omci-me-ontremotedebug.c
+    src/omci-me-equipmentprotectionprofile.c
+    src/omci-me-equipmentextensionpackage.c
+    src/omci-me-omci.c
+    src/omci-me-dot1xportextensionpackage.c
+    src/omci-me-dot1xconfigurationprofile.c
+    src/omci-me-dot1xpmhistorydata.c
+    src/omci-me-dot1agmep.c
+    src/omci-me-filetransfercontroller.c
 )
 
 target_include_directories(omci PRIVATE ${WIRESHARK_INCLUDE_DIRS})
