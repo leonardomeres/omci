@@ -169,6 +169,36 @@ const omci_attribute_t *omci_me_sipuserdata_attributes(void);
 void omci_me_ipv6hostconfigdata_register(int proto_omci);
 const omci_attribute_t *omci_me_ipv6hostconfigdata_attributes(void);
 
+void omci_me_largestring_register(int proto_omci);
+const omci_attribute_t *omci_me_largestring_attributes(void);
+
+void omci_me_ontremotedebug_register(int proto_omci);
+const omci_attribute_t *omci_me_ontremotedebug_attributes(void);
+
+void omci_me_equipmentprotectionprofile_register(int proto_omci);
+const omci_attribute_t *omci_me_equipmentprotectionprofile_attributes(void);
+
+void omci_me_equipmentextensionpackage_register(int proto_omci);
+const omci_attribute_t *omci_me_equipmentextensionpackage_attributes(void);
+
+void omci_me_omci_register(int proto_omci);
+const omci_attribute_t *omci_me_omci_attributes(void);
+
+void omci_me_dot1xportextensionpackage_register(int proto_omci);
+const omci_attribute_t *omci_me_dot1xportextensionpackage_attributes(void);
+
+void omci_me_dot1xconfigurationprofile_register(int proto_omci);
+const omci_attribute_t *omci_me_dot1xconfigurationprofile_attributes(void);
+
+void omci_me_dot1xpmhistorydata_register(int proto_omci);
+const omci_attribute_t *omci_me_dot1xpmhistorydata_attributes(void);
+
+void omci_me_dot1agmep_register(int proto_omci);
+const omci_attribute_t *omci_me_dot1agmep_attributes(void);
+
+void omci_me_filetransfercontroller_register(int proto_omci);
+const omci_attribute_t *omci_me_filetransfercontroller_attributes(void);
+
 static int proto_omci = -1;
 
 static int hf_omci_trans_corr = -1;
@@ -340,6 +370,16 @@ static const omci_me_entry_t omci_me_table[] = {
     { 150, omci_me_sipagentconfigdata_attributes }, /* SIP agent config data */
     { 153, omci_me_sipuserdata_attributes }, /* SIP user data */
     { 347, omci_me_ipv6hostconfigdata_attributes }, /* IPv6 host config data */
+    { 157, omci_me_largestring_attributes }, /* Large string */
+    { 158, omci_me_ontremotedebug_attributes }, /* ONT remote debug */
+    { 159, omci_me_equipmentprotectionprofile_attributes }, /* Equipment protection profile */
+    { 160, omci_me_equipmentextensionpackage_attributes }, /* Equipment extension package */
+    { 287, omci_me_omci_attributes }, /* OMCI */
+    { 290, omci_me_dot1xportextensionpackage_attributes }, /* Dot1X Port Extension Package */
+    { 291, omci_me_dot1xconfigurationprofile_attributes }, /* Dot1X configuration profile */
+    { 292, omci_me_dot1xpmhistorydata_attributes }, /* Dot1X performance monitoring history data */
+    { 302, omci_me_dot1agmep_attributes }, /* Dot1ag MEP */
+    { 318, omci_me_filetransfercontroller_attributes }, /* File transfer controller */
     { 0, NULL }
 };
 
@@ -676,6 +716,16 @@ proto_register_omci(void)
     omci_me_sipagentconfigdata_register(proto_omci);
     omci_me_sipuserdata_register(proto_omci);
     omci_me_ipv6hostconfigdata_register(proto_omci);
+    omci_me_largestring_register(proto_omci);
+    omci_me_ontremotedebug_register(proto_omci);
+    omci_me_equipmentprotectionprofile_register(proto_omci);
+    omci_me_equipmentextensionpackage_register(proto_omci);
+    omci_me_omci_register(proto_omci);
+    omci_me_dot1xportextensionpackage_register(proto_omci);
+    omci_me_dot1xconfigurationprofile_register(proto_omci);
+    omci_me_dot1xpmhistorydata_register(proto_omci);
+    omci_me_dot1agmep_register(proto_omci);
+    omci_me_filetransfercontroller_register(proto_omci);
     register_dissector("omci", dissect_omci, proto_omci);
 }
 
