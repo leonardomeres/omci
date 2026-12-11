@@ -42,6 +42,24 @@ add_library(omci MODULE
     src/omci-me-fecpmhistorydata.c
     src/omci-me-enhancedfecpmhistorydata.c
     src/omci-me-multicastsubscribermonitor.c
+    src/omci-me-voiceserviceprofile.c
+    src/omci-me-iphostconfigdata.c
+    src/omci-me-iphostpmhistorydata.c
+    src/omci-me-tcpudpconfigdata.c
+    src/omci-me-networkaddress.c
+    src/omci-me-voipconfigdata.c
+    src/omci-me-voipvoicectp.c
+    src/omci-me-callcontrolpmhistorydata.c
+    src/omci-me-voiplinestatus.c
+    src/omci-me-voipmediaprofile.c
+    src/omci-me-rtpprofiledata.c
+    src/omci-me-rtppmhistorydata.c
+    src/omci-me-networkdialplantable.c
+    src/omci-me-voipapplicationserviceprofile.c
+    src/omci-me-authenticationsecuritymethod.c
+    src/omci-me-sipagentconfigdata.c
+    src/omci-me-sipuserdata.c
+    src/omci-me-ipv6hostconfigdata.c
 )
 
 target_include_directories(omci PRIVATE ${WIRESHARK_INCLUDE_DIRS})
