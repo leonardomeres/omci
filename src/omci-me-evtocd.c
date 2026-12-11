@@ -1,0 +1,312 @@
+/* omci-me-evtocd.c
+ * Per-attribute dissection for the Extended VLAN Tagging Operation
+ * Configuration Data Managed Entity (class 171).
+ */
+
+#include "omci-me.h"
+
+void omci_me_evtocd_register(int proto_omci);
+const omci_attribute_t *omci_me_evtocd_attributes(void);
+
+static int hf_evtocd_association_type = -1;
+static int hf_evtocd_received_frame_vlan_tagging_operation_table_max_size = -1;
+static int hf_evtocd_input_tpid = -1;
+static int hf_evtocd_output_tpid = -1;
+static int hf_evtocd_downstream_mode = -1;
+static int hf_evtocd_received_frame_vlan_tag_oper_table = -1;
+static int hf_evtocd_vtot_filter_outer_priority = -1;
+static int hf_evtocd_vtot_filter_outer_vid = -1;
+static int hf_evtocd_vtot_filter_outer_tpid_dei = -1;
+static int hf_evtocd_vtot_filter_inner_priority = -1;
+static int hf_evtocd_vtot_filter_inner_vid = -1;
+static int hf_evtocd_vtot_filter_inner_tpid_dei = -1;
+static int hf_evtocd_vtot_filter_ethertype = -1;
+static int hf_evtocd_vtot_filter_extended_criteria = -1;
+static int hf_evtocd_vtot_treatment_tags_to_remove = -1;
+static int hf_evtocd_vtot_treatment_outer_priority = -1;
+static int hf_evtocd_vtot_treatment_outer_vid = -1;
+static int hf_evtocd_vtot_treatment_outer_tpid_dei = -1;
+static int hf_evtocd_vtot_treatment_inner_priority = -1;
+static int hf_evtocd_vtot_treatment_inner_vid = -1;
+static int hf_evtocd_vtot_treatment_inner_tpid_dei = -1;
+static int hf_evtocd_associated_me_pointer = -1;
+static int hf_evtocd_dscp_to_pbit_mapping = -1;
+static int hf_evtocd_enhanced_mode = -1;
+
+static int ett_evtocd_vlan_tag_oper_table = -1;
+
+static const value_string evtocd_association_type[] = {
+    { 0,  "MAC bridge port configuration data" },
+    { 1,  "IEEE 802.1p mapper service profile" },
+    { 2,  "Physical path termination point Ethernet UNI (PPTP)" },
+    { 3,  "IP host config data or IPv6 host config data" },
+    { 4,  "Physical path termination point xDSL UNI" },
+    { 5,  "GEM IW termination point" },
+    { 6,  "Multicast GEM IW termination point" },
+    { 7,  "Physical path termination point MoCA UNI" },
+    { 8,  "Reserved" },
+    { 9,  "Ethernet flow termination point" },
+    { 10, "Virtual Ethernet interface point (VEIP)" },
+    { 11, "MPLS pseudowire termination point" },
+    { 12, "EFM bonding group" },
+    { 0, NULL }
+};
+
+static const value_string evtocd_downstream_mode[] = {
+    { 0, "Inverse of the Upstream (0)" },
+    { 1, "All downstream frames are forwarded unmodified (1)" },
+    { 2, "Filter on VID and P-bit; invert both on match, else forward unmodified (2)" },
+    { 3, "Filter on VID only; invert VID, pass P-bits through, else forward unmodified (3)" },
+    { 4, "Filter on P-bit only; invert P-bit, pass VID through, else forward unmodified (4)" },
+    { 5, "Filter on VID and P-bit; invert both on match, else discard (5)" },
+    { 6, "Filter on VID; invert VID, pass P-bits through, else discard (6)" },
+    { 7, "Filter on P-bit only; invert P-bit, pass VID through, else discard (7)" },
+    { 8, "Regardless of the filter rules, discard all downstream traffic (8)" },
+    { 0, NULL }
+};
+
+static const value_string evtocd_is_enabled[] = {
+    { 0, "Disabled" },
+    { 1, "Enabled" },
+    { 0, NULL }
+};
+
+/* Attributes 3/4 (Input/Output TPID): shown in hex, matching Go's
+ * fmt.Sprintf("0x%04X", ...). */
+static proto_item *
+fmt_evtocd_tpid(proto_tree *tree, tvbuff_t *tvb, packet_info *pinfo _U_,
+                guint32 offset, guint16 length, int hf_attr)
+{
+    guint32 raw = tvb_get_ntohs(tvb, offset);
+    return proto_tree_add_uint_format_value(tree, hf_attr, tvb, offset, length, raw,
+                                              "0x%04X", raw);
+}
+
+/* MSB-first bitstream extraction, matching Go's getBitsFromBytes():
+ * bit 0 is the MSB of byte 0, bit 7 its LSB, bit 8 the MSB of byte 1, etc. */
+static guint32
+evtocd_get_bits(const guint8 *data, int bit_offset, int bit_length)
+{
+    guint32 result = 0;
+    int i;
+
+    for (i = 0; i < bit_length; i++) {
+        int byte_pos = (bit_offset + i) / 8;
+        int bit_pos = 7 - ((bit_offset + i) % 8);
+        int bit = (data[byte_pos] >> bit_pos) & 1;
+        result = (result << 1) | (guint32) bit;
+    }
+    return result;
+}
+
+/* Attribute 6 (Received frame VLAN tag oper table): 16 bytes / 128 bits,
+ * packed per the G.988 "Received frame VLAN tagging operation table" row
+ * layout (definition.ReceivedFramefields in the Go source), MSB-first:
+ *
+ *   bits   0- 3  Filter Outer Priority   (4)
+ *   bits   4-16  Filter Outer VID        (13)
+ *   bits  17-19  Filter Outer TPID/DEI   (3)
+ *   bits  20-31  [padding]               (12)
+ *   bits  32-35  Filter Inner Priority   (4)
+ *   bits  36-48  Filter Inner VID        (13)
+ *   bits  49-51  Filter Inner TPID/DEI   (3)
+ *   bits  52-55  Filter Ethertype        (4)
+ *   bits  56-63  Filter Extended Criteria(8)
+ *   bits  64-65  Treatment Tags to Remove(2)
+ *   bits  66-75  [padding]               (10)
+ *   bits  76-79  Treatment Outer Priority(4)
+ *   bits  80-92  Treatment Outer VID     (13)
+ *   bits  93-95  Treatment Outer TPID/DEI(3)
+ *   bits  96-107 [padding]               (12)
+ *   bits 108-111 Treatment Inner Priority(4)
+ *   bits 112-124 Treatment Inner VID     (13)
+ *   bits 125-127 Treatment Inner TPID/DEI(3)
+ *
+ * Go's own dissectVlanTaggingOperationTable() only populates an internal
+ * struct used for other bookkeeping and always returns "" as its display
+ * text - not reproduced here (would be useless); this instead decodes the
+ * real G.988 field layout, verified bit-for-bit against
+ * definition.ReceivedFramefields and its padding rules (128 bits total,
+ * matching the declared 16-byte attribute length exactly). */
+static proto_item *
+fmt_evtocd_vlan_tag_oper_table(proto_tree *tree, tvbuff_t *tvb, packet_info *pinfo _U_,
+                                guint32 offset, guint16 length, int hf_attr)
+{
+    proto_item *item;
+    proto_tree *subtree;
+    guint8 data[16];
+
+    item = proto_tree_add_item(tree, hf_attr, tvb, offset, length, ENC_NA);
+    subtree = proto_item_add_subtree(item, ett_evtocd_vlan_tag_oper_table);
+    tvb_memcpy(tvb, data, offset, 16);
+
+    /* Each sub-field below is a non-byte-aligned bit slice of the 16-byte
+     * attribute (see the layout table above), so every row is tied to the
+     * full attribute's byte range rather than its own precise bit range. */
+    proto_tree_add_uint(subtree, hf_evtocd_vtot_filter_outer_priority, tvb, offset, length,
+                         evtocd_get_bits(data, 0, 4));
+    proto_tree_add_uint(subtree, hf_evtocd_vtot_filter_outer_vid, tvb, offset, length,
+                         evtocd_get_bits(data, 4, 13));
+    proto_tree_add_uint(subtree, hf_evtocd_vtot_filter_outer_tpid_dei, tvb, offset, length,
+                         evtocd_get_bits(data, 17, 3));
+    proto_tree_add_uint(subtree, hf_evtocd_vtot_filter_inner_priority, tvb, offset, length,
+                         evtocd_get_bits(data, 32, 4));
+    proto_tree_add_uint(subtree, hf_evtocd_vtot_filter_inner_vid, tvb, offset, length,
+                         evtocd_get_bits(data, 36, 13));
+    proto_tree_add_uint(subtree, hf_evtocd_vtot_filter_inner_tpid_dei, tvb, offset, length,
+                         evtocd_get_bits(data, 49, 3));
+    proto_tree_add_uint(subtree, hf_evtocd_vtot_filter_ethertype, tvb, offset, length,
+                         evtocd_get_bits(data, 52, 4));
+    proto_tree_add_uint(subtree, hf_evtocd_vtot_filter_extended_criteria, tvb, offset, length,
+                         evtocd_get_bits(data, 56, 8));
+    proto_tree_add_uint(subtree, hf_evtocd_vtot_treatment_tags_to_remove, tvb, offset, length,
+                         evtocd_get_bits(data, 64, 2));
+    proto_tree_add_uint(subtree, hf_evtocd_vtot_treatment_outer_priority, tvb, offset, length,
+                         evtocd_get_bits(data, 76, 4));
+    proto_tree_add_uint(subtree, hf_evtocd_vtot_treatment_outer_vid, tvb, offset, length,
+                         evtocd_get_bits(data, 80, 13));
+    proto_tree_add_uint(subtree, hf_evtocd_vtot_treatment_outer_tpid_dei, tvb, offset, length,
+                         evtocd_get_bits(data, 93, 3));
+    proto_tree_add_uint(subtree, hf_evtocd_vtot_treatment_inner_priority, tvb, offset, length,
+                         evtocd_get_bits(data, 108, 4));
+    proto_tree_add_uint(subtree, hf_evtocd_vtot_treatment_inner_vid, tvb, offset, length,
+                         evtocd_get_bits(data, 112, 13));
+    proto_tree_add_uint(subtree, hf_evtocd_vtot_treatment_inner_tpid_dei, tvb, offset, length,
+                         evtocd_get_bits(data, 125, 3));
+
+    return item;
+}
+
+/* Attribute 8 (DSCP to P-bit mapping): same 24-byte, 64x3-bit LSB-first
+ * layout as class 130 attribute 11 (omci-me-8021pmapperserviceprofile.c). */
+static proto_item *
+fmt_evtocd_dscp_to_pbit_mapping(proto_tree *tree, tvbuff_t *tvb, packet_info *pinfo _U_,
+                                 guint32 offset, guint16 length, int hf_attr)
+{
+    proto_item *item;
+    guint8 value[24];
+    char buf[64 * 3];
+    int pos = 0;
+    int i;
+
+    item = proto_tree_add_item(tree, hf_attr, tvb, offset, length, ENC_NA);
+    tvb_memcpy(tvb, value, offset, 24);
+
+    for (i = 0; i < 64; i++) {
+        int start_bit = i * 3;
+        int byte_index = start_bit / 8;
+        int bit_offset = start_bit % 8;
+        guint8 bit_group = (value[byte_index] >> bit_offset) & 0x07;
+
+        if (bit_offset > 5) {
+            bit_group |= (value[byte_index + 1] & (1 << (bit_offset - 6))) >> (bit_offset - 6);
+        }
+        pos += g_snprintf(buf + pos, sizeof(buf) - pos, "%s%u", (i == 0) ? "" : ",", bit_group);
+    }
+    proto_item_append_text(item, ": [%s]", buf);
+    return item;
+}
+
+static const omci_attribute_t evtocd_attrs[16] = {
+    { &hf_evtocd_association_type,                                    1, NULL },
+    { &hf_evtocd_received_frame_vlan_tagging_operation_table_max_size, 2, NULL },
+    { &hf_evtocd_input_tpid,                                          2, fmt_evtocd_tpid },
+    { &hf_evtocd_output_tpid,                                         2, fmt_evtocd_tpid },
+    { &hf_evtocd_downstream_mode,                                     1, NULL },
+    { &hf_evtocd_received_frame_vlan_tag_oper_table,                 16, fmt_evtocd_vlan_tag_oper_table },
+    { &hf_evtocd_associated_me_pointer,                               2, NULL },
+    { &hf_evtocd_dscp_to_pbit_mapping,                               24, fmt_evtocd_dscp_to_pbit_mapping },
+    { &hf_evtocd_enhanced_mode,                                       1, NULL },
+};
+
+const omci_attribute_t *
+omci_me_evtocd_attributes(void)
+{
+    return evtocd_attrs;
+}
+
+void
+omci_me_evtocd_register(int proto_omci)
+{
+    static hf_register_info hf[] = {
+        { &hf_evtocd_association_type,
+          { "Association type", "omci.evtocd.association_type", FT_UINT8, BASE_DEC,
+            VALS(evtocd_association_type), 0x0, NULL, HFILL } },
+        { &hf_evtocd_received_frame_vlan_tagging_operation_table_max_size,
+          { "Received frame VLAN tagging operation table max size", "omci.evtocd.received_frame_vlan_tagging_operation_table_max_size", FT_UINT16, BASE_DEC,
+            NULL, 0x0, NULL, HFILL } },
+        { &hf_evtocd_input_tpid,
+          { "Input TPID", "omci.evtocd.input_tpid", FT_UINT16, BASE_HEX,
+            NULL, 0x0, NULL, HFILL } },
+        { &hf_evtocd_output_tpid,
+          { "Output TPID", "omci.evtocd.output_tpid", FT_UINT16, BASE_HEX,
+            NULL, 0x0, NULL, HFILL } },
+        { &hf_evtocd_downstream_mode,
+          { "Downstream mode", "omci.evtocd.downstream_mode", FT_UINT8, BASE_DEC,
+            VALS(evtocd_downstream_mode), 0x0, NULL, HFILL } },
+        { &hf_evtocd_received_frame_vlan_tag_oper_table,
+          { "Received frame VLAN tag oper table", "omci.evtocd.received_frame_vlan_tag_oper_table", FT_BYTES, BASE_NONE,
+            NULL, 0x0, NULL, HFILL } },
+        { &hf_evtocd_vtot_filter_outer_priority,
+          { "Filter Outer Priority", "omci.evtocd.vtot.filter_outer_priority", FT_UINT32, BASE_DEC,
+            NULL, 0x0, NULL, HFILL } },
+        { &hf_evtocd_vtot_filter_outer_vid,
+          { "Filter Outer VID", "omci.evtocd.vtot.filter_outer_vid", FT_UINT32, BASE_DEC,
+            NULL, 0x0, NULL, HFILL } },
+        { &hf_evtocd_vtot_filter_outer_tpid_dei,
+          { "Filter Outer TPID/DEI", "omci.evtocd.vtot.filter_outer_tpid_dei", FT_UINT32, BASE_DEC,
+            NULL, 0x0, NULL, HFILL } },
+        { &hf_evtocd_vtot_filter_inner_priority,
+          { "Filter Inner Priority", "omci.evtocd.vtot.filter_inner_priority", FT_UINT32, BASE_DEC,
+            NULL, 0x0, NULL, HFILL } },
+        { &hf_evtocd_vtot_filter_inner_vid,
+          { "Filter Inner VID", "omci.evtocd.vtot.filter_inner_vid", FT_UINT32, BASE_DEC,
+            NULL, 0x0, NULL, HFILL } },
+        { &hf_evtocd_vtot_filter_inner_tpid_dei,
+          { "Filter Inner TPID/DEI", "omci.evtocd.vtot.filter_inner_tpid_dei", FT_UINT32, BASE_DEC,
+            NULL, 0x0, NULL, HFILL } },
+        { &hf_evtocd_vtot_filter_ethertype,
+          { "Filter Ethertype", "omci.evtocd.vtot.filter_ethertype", FT_UINT32, BASE_DEC,
+            NULL, 0x0, NULL, HFILL } },
+        { &hf_evtocd_vtot_filter_extended_criteria,
+          { "Filter Extended Criteria", "omci.evtocd.vtot.filter_extended_criteria", FT_UINT32, BASE_DEC,
+            NULL, 0x0, NULL, HFILL } },
+        { &hf_evtocd_vtot_treatment_tags_to_remove,
+          { "Treatment Tags to Remove", "omci.evtocd.vtot.treatment_tags_to_remove", FT_UINT32, BASE_DEC,
+            NULL, 0x0, NULL, HFILL } },
+        { &hf_evtocd_vtot_treatment_outer_priority,
+          { "Treatment Outer Priority", "omci.evtocd.vtot.treatment_outer_priority", FT_UINT32, BASE_DEC,
+            NULL, 0x0, NULL, HFILL } },
+        { &hf_evtocd_vtot_treatment_outer_vid,
+          { "Treatment Outer VID", "omci.evtocd.vtot.treatment_outer_vid", FT_UINT32, BASE_DEC,
+            NULL, 0x0, NULL, HFILL } },
+        { &hf_evtocd_vtot_treatment_outer_tpid_dei,
+          { "Treatment Outer TPID/DEI", "omci.evtocd.vtot.treatment_outer_tpid_dei", FT_UINT32, BASE_DEC,
+            NULL, 0x0, NULL, HFILL } },
+        { &hf_evtocd_vtot_treatment_inner_priority,
+          { "Treatment Inner Priority", "omci.evtocd.vtot.treatment_inner_priority", FT_UINT32, BASE_DEC,
+            NULL, 0x0, NULL, HFILL } },
+        { &hf_evtocd_vtot_treatment_inner_vid,
+          { "Treatment Inner VID", "omci.evtocd.vtot.treatment_inner_vid", FT_UINT32, BASE_DEC,
+            NULL, 0x0, NULL, HFILL } },
+        { &hf_evtocd_vtot_treatment_inner_tpid_dei,
+          { "Treatment Inner TPID/DEI", "omci.evtocd.vtot.treatment_inner_tpid_dei", FT_UINT32, BASE_DEC,
+            NULL, 0x0, NULL, HFILL } },
+        { &hf_evtocd_associated_me_pointer,
+          { "Associated ME pointer", "omci.evtocd.associated_me_pointer", FT_UINT16, BASE_DEC,
+            NULL, 0x0, NULL, HFILL } },
+        { &hf_evtocd_dscp_to_pbit_mapping,
+          { "DSCP to P-bit mapping", "omci.evtocd.dscp_to_pbit_mapping", FT_BYTES, BASE_NONE,
+            NULL, 0x0, NULL, HFILL } },
+        { &hf_evtocd_enhanced_mode,
+          { "Enhanced Mode", "omci.evtocd.enhanced_mode", FT_UINT8, BASE_DEC,
+            VALS(evtocd_is_enabled), 0x0, NULL, HFILL } },
+    };
+
+    static int *ett[] = {
+        &ett_evtocd_vlan_tag_oper_table,
+    };
+
+    proto_register_field_array(proto_omci, hf, array_length(hf));
+    proto_register_subtree_array(ett, array_length(ett));
+}

@@ -1,0 +1,109 @@
+/* omci-me-gemportnetworkctp.c
+ * Per-attribute dissection for the GEM Port Network CTP Managed Entity
+ * (class 268).
+ */
+
+#include "omci-me.h"
+
+void omci_me_gemportnetworkctp_register(int proto_omci);
+const omci_attribute_t *omci_me_gemportnetworkctp_attributes(void);
+
+static int hf_gemportnetworkctp_port_id_value = -1;
+static int hf_gemportnetworkctp_tcont_pointer = -1;
+static int hf_gemportnetworkctp_direction = -1;
+static int hf_gemportnetworkctp_traffic_management_pointer_upstream = -1;
+static int hf_gemportnetworkctp_traffic_descriptor_profile_pointer = -1;
+static int hf_gemportnetworkctp_uni_counter = -1;
+static int hf_gemportnetworkctp_priority_queue_pointer_downstream = -1;
+static int hf_gemportnetworkctp_encryption_state = -1;
+static int hf_gemportnetworkctp_traffic_descriptor_profile_pointer_downstream = -1;
+static int hf_gemportnetworkctp_encryption_key_ring = -1;
+
+static const value_string gemportnetworkctp_direction[] = {
+    { 1, "UNI-to-ANI (1)" },
+    { 2, "ANI-to-UNI (2)" },
+    { 3, "Bidirectional (3)" },
+    { 0, NULL }
+};
+
+static const value_string gemportnetworkctp_encryption_key_ring[] = {
+    { 0, "No encryption (0)" },
+    { 1, "Unicast payload encryption in both directions (1)" },
+    { 2, "Broadcast (multicast) encryption (2)" },
+    { 3, "Unicast encryption, downstream only (3)" },
+    { 0, NULL }
+};
+
+static const value_string gemportnetworkctp_encryption_state[] = {
+    { 0,  "Not encrypted" },
+    { 1,  "AES-128 payload encryption supported" },
+    { 3,  "AES-128 and AES-256 payload encryption supported" },
+    { 7,  "AES-128, AES-256, and Camellia-128 payload encryption supported" },
+    { 11, "AES-128, AES-256, and Camellia-256 payload encryption supported" },
+    { 15, "AES-128, AES-256, Camellia-128, and Camellia-256 payload encryption supported" },
+    { 19, "AES-128, AES-256, and SM4(-128) payload encryption supported" },
+    { 23, "AES-128, AES-256, SM4(-128), and Camellia-128 payload encryption supported" },
+    { 27, "AES-128, AES-256, SM4(-128), and Camellia-256 payload encryption supported" },
+    { 31, "AES-128, AES-256, SM4(-128), Camellia-128, and Camellia-256 payload encryption supported" },
+    { 0, NULL }
+};
+
+/* Attribute 7 (Priority queue pointer for downstream): 0xFFFF is a valid
+ * "no pointer" sentinel and is shown plain, like every other value. */
+static const omci_attribute_t gemportnetworkctp_attrs[16] = {
+    { &hf_gemportnetworkctp_port_id_value,                              2, NULL },
+    { &hf_gemportnetworkctp_tcont_pointer,                              2, NULL },
+    { &hf_gemportnetworkctp_direction,                                  1, NULL },
+    { &hf_gemportnetworkctp_traffic_management_pointer_upstream,        2, NULL },
+    { &hf_gemportnetworkctp_traffic_descriptor_profile_pointer,         2, NULL },
+    { &hf_gemportnetworkctp_uni_counter,                                1, NULL },
+    { &hf_gemportnetworkctp_priority_queue_pointer_downstream,          2, NULL },
+    { &hf_gemportnetworkctp_encryption_state,                           1, NULL },
+    { &hf_gemportnetworkctp_traffic_descriptor_profile_pointer_downstream, 2, NULL },
+    { &hf_gemportnetworkctp_encryption_key_ring,                        1, NULL },
+};
+
+const omci_attribute_t *
+omci_me_gemportnetworkctp_attributes(void)
+{
+    return gemportnetworkctp_attrs;
+}
+
+void
+omci_me_gemportnetworkctp_register(int proto_omci)
+{
+    static hf_register_info hf[] = {
+        { &hf_gemportnetworkctp_port_id_value,
+          { "Port id value", "omci.gemportnetworkctp.port_id_value", FT_UINT16, BASE_DEC,
+            NULL, 0x0, NULL, HFILL } },
+        { &hf_gemportnetworkctp_tcont_pointer,
+          { "TCONT pointer", "omci.gemportnetworkctp.tcont_pointer", FT_UINT16, BASE_DEC,
+            NULL, 0x0, NULL, HFILL } },
+        { &hf_gemportnetworkctp_direction,
+          { "Direction", "omci.gemportnetworkctp.direction", FT_UINT8, BASE_DEC,
+            VALS(gemportnetworkctp_direction), 0x0, NULL, HFILL } },
+        { &hf_gemportnetworkctp_traffic_management_pointer_upstream,
+          { "Traffic management pointer for upstream", "omci.gemportnetworkctp.traffic_management_pointer_upstream", FT_UINT16, BASE_DEC,
+            NULL, 0x0, NULL, HFILL } },
+        { &hf_gemportnetworkctp_traffic_descriptor_profile_pointer,
+          { "Traffic descriptor profile pointer", "omci.gemportnetworkctp.traffic_descriptor_profile_pointer", FT_UINT16, BASE_DEC,
+            NULL, 0x0, NULL, HFILL } },
+        { &hf_gemportnetworkctp_uni_counter,
+          { "UNI counter", "omci.gemportnetworkctp.uni_counter", FT_UINT8, BASE_DEC,
+            NULL, 0x0, NULL, HFILL } },
+        { &hf_gemportnetworkctp_priority_queue_pointer_downstream,
+          { "Priority queue pointer for downstream", "omci.gemportnetworkctp.priority_queue_pointer_downstream", FT_UINT16, BASE_DEC,
+            NULL, 0x0, NULL, HFILL } },
+        { &hf_gemportnetworkctp_encryption_state,
+          { "Encryption state", "omci.gemportnetworkctp.encryption_state", FT_UINT8, BASE_DEC,
+            VALS(gemportnetworkctp_encryption_state), 0x0, NULL, HFILL } },
+        { &hf_gemportnetworkctp_traffic_descriptor_profile_pointer_downstream,
+          { "Traffic descriptor profile pointer for downstream", "omci.gemportnetworkctp.traffic_descriptor_profile_pointer_downstream", FT_UINT16, BASE_DEC,
+            NULL, 0x0, NULL, HFILL } },
+        { &hf_gemportnetworkctp_encryption_key_ring,
+          { "Encryption key ring", "omci.gemportnetworkctp.encryption_key_ring", FT_UINT8, BASE_DEC,
+            VALS(gemportnetworkctp_encryption_key_ring), 0x0, NULL, HFILL } },
+    };
+
+    proto_register_field_array(proto_omci, hf, array_length(hf));
+}
