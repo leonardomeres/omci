@@ -14,7 +14,7 @@ static int hf_ethernetpmhistorydata2_pppoe_filtered_frame_counter = -1;
 
 static const omci_attribute_t ethernetpmhistorydata2_attrs[16] = {
     { &hf_ethernetpmhistorydata2_interval_end_time,             1, NULL },
-    { &hf_ethernetpmhistorydata2_threshold_data_id,             2, NULL },
+    { &hf_ethernetpmhistorydata2_threshold_data_id,             2, NULL, TRUE },
     { &hf_ethernetpmhistorydata2_pppoe_filtered_frame_counter, 4, NULL },
 };
 

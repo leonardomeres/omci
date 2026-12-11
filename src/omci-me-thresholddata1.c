@@ -17,13 +17,13 @@ static int hf_thresholddata1_threshold_value_6 = -1;
 static int hf_thresholddata1_threshold_value_7 = -1;
 
 static const omci_attribute_t thresholddata1_attrs[16] = {
-    { &hf_thresholddata1_threshold_value_1, 4, NULL },
-    { &hf_thresholddata1_threshold_value_2, 4, NULL },
-    { &hf_thresholddata1_threshold_value_3, 4, NULL },
-    { &hf_thresholddata1_threshold_value_4, 4, NULL },
-    { &hf_thresholddata1_threshold_value_5, 4, NULL },
-    { &hf_thresholddata1_threshold_value_6, 4, NULL },
-    { &hf_thresholddata1_threshold_value_7, 4, NULL },
+    { &hf_thresholddata1_threshold_value_1, 4, NULL, TRUE },
+    { &hf_thresholddata1_threshold_value_2, 4, NULL, TRUE },
+    { &hf_thresholddata1_threshold_value_3, 4, NULL, TRUE },
+    { &hf_thresholddata1_threshold_value_4, 4, NULL, TRUE },
+    { &hf_thresholddata1_threshold_value_5, 4, NULL, TRUE },
+    { &hf_thresholddata1_threshold_value_6, 4, NULL, TRUE },
+    { &hf_thresholddata1_threshold_value_7, 4, NULL, TRUE },
 };
 
 const omci_attribute_t *

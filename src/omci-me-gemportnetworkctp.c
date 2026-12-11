@@ -51,16 +51,16 @@ static const value_string gemportnetworkctp_encryption_state[] = {
 /* Attribute 7 (Priority queue pointer for downstream): 0xFFFF is a valid
  * "no pointer" sentinel and is shown plain, like every other value. */
 static const omci_attribute_t gemportnetworkctp_attrs[16] = {
-    { &hf_gemportnetworkctp_port_id_value,                              2, NULL },
-    { &hf_gemportnetworkctp_tcont_pointer,                              2, NULL },
-    { &hf_gemportnetworkctp_direction,                                  1, NULL },
-    { &hf_gemportnetworkctp_traffic_management_pointer_upstream,        2, NULL },
-    { &hf_gemportnetworkctp_traffic_descriptor_profile_pointer,         2, NULL },
+    { &hf_gemportnetworkctp_port_id_value,                              2, NULL, TRUE },
+    { &hf_gemportnetworkctp_tcont_pointer,                              2, NULL, TRUE },
+    { &hf_gemportnetworkctp_direction,                                  1, NULL, TRUE },
+    { &hf_gemportnetworkctp_traffic_management_pointer_upstream,        2, NULL, TRUE },
+    { &hf_gemportnetworkctp_traffic_descriptor_profile_pointer,         2, NULL, TRUE },
     { &hf_gemportnetworkctp_uni_counter,                                1, NULL },
-    { &hf_gemportnetworkctp_priority_queue_pointer_downstream,          2, NULL },
+    { &hf_gemportnetworkctp_priority_queue_pointer_downstream,          2, NULL, TRUE },
     { &hf_gemportnetworkctp_encryption_state,                           1, NULL },
-    { &hf_gemportnetworkctp_traffic_descriptor_profile_pointer_downstream, 2, NULL },
-    { &hf_gemportnetworkctp_encryption_key_ring,                        1, NULL },
+    { &hf_gemportnetworkctp_traffic_descriptor_profile_pointer_downstream, 2, NULL, TRUE },
+    { &hf_gemportnetworkctp_encryption_key_ring,                        1, NULL, TRUE },
 };
 
 const omci_attribute_t *

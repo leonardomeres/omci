@@ -18,8 +18,8 @@ static int hf_rtppmhistorydata_buffer_underflows = -1;
 static int hf_rtppmhistorydata_buffer_overflows = -1;
 
 static const omci_attribute_t rtppmhistorydata_attrs[16] = {
-    { &hf_rtppmhistorydata_interval_end_time,                   2, NULL },
-    { &hf_rtppmhistorydata_threshold_data_1_2_id,                2, NULL },
+    { &hf_rtppmhistorydata_interval_end_time,                   2, NULL, TRUE },
+    { &hf_rtppmhistorydata_threshold_data_1_2_id,                2, NULL, TRUE },
     { &hf_rtppmhistorydata_rtp_errors,                           4, NULL },
     { &hf_rtppmhistorydata_packet_loss,                          4, NULL },
     { &hf_rtppmhistorydata_maximum_jitter,                       4, NULL },

@@ -18,7 +18,7 @@ static int hf_macbridgeportpmhistorydata_received_and_discarded_counter = -1;
 
 static const omci_attribute_t macbridgeportpmhistorydata_attrs[16] = {
     { &hf_macbridgeportpmhistorydata_interval_end_time,              1, NULL },
-    { &hf_macbridgeportpmhistorydata_threshold_data_id,              2, NULL },
+    { &hf_macbridgeportpmhistorydata_threshold_data_id,              2, NULL, TRUE },
     { &hf_macbridgeportpmhistorydata_forwarded_frame_counter,        4, NULL },
     { &hf_macbridgeportpmhistorydata_delay_exceeded_discard_counter, 4, NULL },
     { &hf_macbridgeportpmhistorydata_mtu_exceeded_discard_counter,   4, NULL },

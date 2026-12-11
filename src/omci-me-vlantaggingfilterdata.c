@@ -50,44 +50,76 @@ static const value_string vlantaggingfilterdata_forward_operation[] = {
     { 0, NULL }
 };
 
-/* Attribute 1 (VLAN filter list): 24 bytes, up to 12 2-byte TCI entries.
- * Go's dissectVLANFilterList() only decodes as many entries as a
- * "number of entries" value it reads from a fixed relative offset
- * (packet[offset+25]) under the assumption that attribute 3 immediately
- * follows this attribute at a fixed position - true only in a Create
- * request, and not expressible here since this formatter only receives
- * this attribute's own offset/length, never a sibling attribute's value.
- * Instead, all 12 possible entries are always shown; unused trailing
- * entries (all-zero TCI) are real and simply decode as VLAN ID 0. */
+/* Attribute 1 (VLAN filter list): 24 bytes, up to 12 2-byte TCI entries, of
+ * which attribute 3 ("Number of entries") says how many are actually in
+ * use - the rest is padding, not data. Go's dissectVLANFilterList() reads
+ * that count from a fixed relative offset (packet[offset+25]), i.e.
+ * assuming attribute 2 ("Forward operation", 1 byte) immediately follows
+ * this attribute and attribute 3 immediately follows that - true whenever
+ * all three travel together, which is always the case in a Create request
+ * (every one of this ME's set-by-create attributes is 1, 2 and 3) and in
+ * practice whenever a Get/Set's mask selects all three together. If
+ * attribute 3 isn't reachable there (mask selected attribute 1 without 2
+ * and 3), fall back to showing all 12 slots - there's no way to know the
+ * real count in that case. */
 static proto_item *
 fmt_vlantaggingfilterdata_vlan_filter_list(proto_tree *tree, tvbuff_t *tvb, packet_info *pinfo _U_,
                                             guint32 offset, guint16 length, int hf_attr)
 {
     proto_item *item;
-    char buf[12 * 40];
-    int pos = 0;
+    /* Worst case ("; Entry 12: VLAN ID = 4095, Priority = 7, CFI = 1" x12)
+     * is ~577 chars; the former 12*40 = 480-byte buffer was too small for
+     * that and g_snprintf()'s "sizeof(buf) - pos" would underflow (both
+     * size_t) once pos passed sizeof(buf), handing it a huge count and
+     * writing past the end of buf - a real stack overflow, not just
+     * truncation. Sized with headroom, plus a belt-and-braces bound on pos
+     * so a future format-string change can't reopen the underflow. */
+    char buf[768];
+    size_t pos = 0;
     int i;
+    guint32 count_offset = offset + length + 1; /* +length skips this attribute,
+                                                  * +1 skips attribute 2 */
+    guint8 num_entries;
 
     item = proto_tree_add_item(tree, hf_attr, tvb, offset, length, ENC_NA);
 
-    for (i = 0; i < 12; i++) {
+    if (tvb_reported_length_remaining(tvb, count_offset) >= 1) {
+        num_entries = tvb_get_guint8(tvb, count_offset);
+        if (num_entries > 12)
+            num_entries = 12;
+    } else {
+        num_entries = 12;
+    }
+
+    if (num_entries == 0) {
+        proto_item_append_text(item, ": no entries in use");
+        return item;
+    }
+
+    for (i = 0; i < num_entries && pos < sizeof(buf); i++) {
         guint16 tci = tvb_get_ntohs(tvb, offset + i * 2);
         guint16 vlan_id = tci & 0x0FFF;
         guint8 priority = (tci >> 13) & 0x07;
         guint8 cfi = (tci >> 12) & 0x01;
+        int written;
 
-        pos += g_snprintf(buf + pos, sizeof(buf) - pos,
-                           "%sEntry %d: VLAN ID = %u, Priority = %u, CFI = %u",
-                           (i == 0) ? "" : "; ", i + 1, vlan_id, priority, cfi);
+        written = g_snprintf(buf + pos, sizeof(buf) - pos,
+                              "%sEntry %d: VLAN ID = %u, Priority = %u, CFI = %u",
+                              (i == 0) ? "" : "; ", i + 1, vlan_id, priority, cfi);
+        if (written < 0)
+            break;
+        pos += (size_t) written;
+        if (pos >= sizeof(buf))
+            pos = sizeof(buf) - 1;
     }
     proto_item_append_text(item, ": %s", buf);
     return item;
 }
 
 static const omci_attribute_t vlantaggingfilterdata_attrs[16] = {
-    { &hf_vlantaggingfilterdata_vlan_filter_list, 24, fmt_vlantaggingfilterdata_vlan_filter_list },
-    { &hf_vlantaggingfilterdata_forward_operation, 1, NULL },
-    { &hf_vlantaggingfilterdata_number_of_entries, 1, NULL },
+    { &hf_vlantaggingfilterdata_vlan_filter_list, 24, fmt_vlantaggingfilterdata_vlan_filter_list, TRUE },
+    { &hf_vlantaggingfilterdata_forward_operation, 1, NULL, TRUE },
+    { &hf_vlantaggingfilterdata_number_of_entries, 1, NULL, TRUE },
 };
 
 const omci_attribute_t *

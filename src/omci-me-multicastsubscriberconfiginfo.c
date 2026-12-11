@@ -160,11 +160,11 @@ fmt_multicastsubscriberconfiginfo_preview_groups_table(proto_tree *tree, tvbuff_
 }
 
 static const omci_attribute_t multicastsubscriberconfiginfo_attrs[16] = {
-    { &hf_multicastsubscriberconfiginfo_me_type,                              1, NULL },
-    { &hf_multicastsubscriberconfiginfo_multicast_operations_profile_pointer, 2, NULL },
-    { &hf_multicastsubscriberconfiginfo_max_simultaneous_groups,              2, fmt_multicastsubscriberconfiginfo_max_simultaneous_groups },
-    { &hf_multicastsubscriberconfiginfo_max_multicast_bandwidth,              4, fmt_multicastsubscriberconfiginfo_max_multicast_bandwidth },
-    { &hf_multicastsubscriberconfiginfo_bandwidth_enforcement,                1, NULL },
+    { &hf_multicastsubscriberconfiginfo_me_type,                              1, NULL, TRUE },
+    { &hf_multicastsubscriberconfiginfo_multicast_operations_profile_pointer, 2, NULL, TRUE },
+    { &hf_multicastsubscriberconfiginfo_max_simultaneous_groups,              2, fmt_multicastsubscriberconfiginfo_max_simultaneous_groups, TRUE },
+    { &hf_multicastsubscriberconfiginfo_max_multicast_bandwidth,              4, fmt_multicastsubscriberconfiginfo_max_multicast_bandwidth, TRUE },
+    { &hf_multicastsubscriberconfiginfo_bandwidth_enforcement,                1, NULL, TRUE },
     { &hf_multicastsubscriberconfiginfo_multicast_service_package_table,     20, fmt_multicastsubscriberconfiginfo_service_package_table },
     { &hf_multicastsubscriberconfiginfo_allowed_preview_groups_table,        22, fmt_multicastsubscriberconfiginfo_preview_groups_table },
 };

@@ -91,14 +91,14 @@ fmt_multicastgemiwtp_ipv6_multicast_table(proto_tree *tree, tvbuff_t *tvb, packe
 }
 
 static const omci_attribute_t multicastgemiwtp_attrs[16] = {
-    { &hf_multicastgemiwtp_gem_port_network_ctp_connectivity_pointer, 2, NULL },
-    { &hf_multicastgemiwtp_interworking_option,                      1, NULL },
-    { &hf_multicastgemiwtp_service_profile_pointer,                  2, NULL },
-    { &hf_multicastgemiwtp_not_used_1,                                2, NULL },
+    { &hf_multicastgemiwtp_gem_port_network_ctp_connectivity_pointer, 2, NULL, TRUE },
+    { &hf_multicastgemiwtp_interworking_option,                      1, NULL, TRUE },
+    { &hf_multicastgemiwtp_service_profile_pointer,                  2, NULL, TRUE },
+    { &hf_multicastgemiwtp_not_used_1,                                2, NULL, TRUE },
     { &hf_multicastgemiwtp_pptp_counter,                              1, NULL },
     { &hf_multicastgemiwtp_operational_state,                        1, NULL },
-    { &hf_multicastgemiwtp_gal_profile_pointer,                      2, NULL },
-    { &hf_multicastgemiwtp_not_used_2,                               1, NULL },
+    { &hf_multicastgemiwtp_gal_profile_pointer,                      2, NULL, TRUE },
+    { &hf_multicastgemiwtp_not_used_2,                               1, NULL, TRUE },
     { &hf_multicastgemiwtp_ipv4_multicast_address_table,            12, fmt_multicastgemiwtp_ipv4_multicast_table },
     { &hf_multicastgemiwtp_ipv6_multicast_address_table,            24, fmt_multicastgemiwtp_ipv6_multicast_table },
 };

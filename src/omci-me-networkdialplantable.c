@@ -51,10 +51,10 @@ fmt_networkdialplantable_dial_plan_table(proto_tree *tree, tvbuff_t *tvb, packet
 
 static const omci_attribute_t networkdialplantable_attrs[16] = {
     { &hf_networkdialplantable_dial_plan_number,         2, NULL },
-    { &hf_networkdialplantable_dial_plan_table_max_size, 2, NULL },
-    { &hf_networkdialplantable_critical_dial_timeout,    2, fmt_networkdialplantable_milliseconds },
-    { &hf_networkdialplantable_partial_dial_timeout,     2, fmt_networkdialplantable_milliseconds },
-    { &hf_networkdialplantable_dial_plan_format,         1, NULL },
+    { &hf_networkdialplantable_dial_plan_table_max_size, 2, NULL, TRUE },
+    { &hf_networkdialplantable_critical_dial_timeout,    2, fmt_networkdialplantable_milliseconds, TRUE },
+    { &hf_networkdialplantable_partial_dial_timeout,     2, fmt_networkdialplantable_milliseconds, TRUE },
+    { &hf_networkdialplantable_dial_plan_format,         1, NULL, TRUE },
     { &hf_networkdialplantable_dial_plan_table,         30, fmt_networkdialplantable_dial_plan_table },
 };
 

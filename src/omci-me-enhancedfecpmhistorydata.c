@@ -17,13 +17,13 @@ static int hf_enhancedfecpmhistorydata_total_code_words = -1;
 static int hf_enhancedfecpmhistorydata_fec_errored_seconds = -1;
 
 static const omci_attribute_t enhancedfecpmhistorydata_attrs[16] = {
-    { &hf_enhancedfecpmhistorydata_interval_end_time,        1, NULL },
-    { &hf_enhancedfecpmhistorydata_threshold_data_64bit_id,  2, NULL },
-    { &hf_enhancedfecpmhistorydata_corrected_bytes,          8, NULL },
-    { &hf_enhancedfecpmhistorydata_corrected_code_words,     8, NULL },
-    { &hf_enhancedfecpmhistorydata_uncorrectable_code_words, 8, NULL },
-    { &hf_enhancedfecpmhistorydata_total_code_words,         8, NULL },
-    { &hf_enhancedfecpmhistorydata_fec_errored_seconds,      2, NULL },
+    { &hf_enhancedfecpmhistorydata_interval_end_time,        1, NULL, TRUE },
+    { &hf_enhancedfecpmhistorydata_threshold_data_64bit_id,  2, NULL, TRUE },
+    { &hf_enhancedfecpmhistorydata_corrected_bytes,          8, NULL, TRUE },
+    { &hf_enhancedfecpmhistorydata_corrected_code_words,     8, NULL, TRUE },
+    { &hf_enhancedfecpmhistorydata_uncorrectable_code_words, 8, NULL, TRUE },
+    { &hf_enhancedfecpmhistorydata_total_code_words,         8, NULL, TRUE },
+    { &hf_enhancedfecpmhistorydata_fec_errored_seconds,      2, NULL, TRUE },
 };
 
 const omci_attribute_t *

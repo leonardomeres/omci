@@ -24,8 +24,8 @@ static int hf_ethernetpmhistorydata4_received_error_counter = -1;
 
 static const omci_attribute_t ethernetpmhistorydata4_attrs[16] = {
     { &hf_ethernetpmhistorydata4_interval_end_time,              1, NULL },
-    { &hf_ethernetpmhistorydata4_threshold_data_id,              2, NULL },
-    { &hf_ethernetpmhistorydata4_association_type,               1, NULL },
+    { &hf_ethernetpmhistorydata4_threshold_data_id,              2, NULL, TRUE },
+    { &hf_ethernetpmhistorydata4_association_type,               1, NULL, TRUE },
     { &hf_ethernetpmhistorydata4_transmitted_traffic,            4, NULL },
     { &hf_ethernetpmhistorydata4_received_traffic,               4, NULL },
     { &hf_ethernetpmhistorydata4_transmitted_rate,                4, NULL },

@@ -27,7 +27,7 @@ static int hf_ethernetframeextendedpm64bit_frames_1024_to_1518_octets = -1;
 
 static const omci_attribute_t ethernetframeextendedpm64bit_attrs[16] = {
     { &hf_ethernetframeextendedpm64bit_interval_end_time,            1, NULL },
-    { &hf_ethernetframeextendedpm64bit_control_block,                16, NULL },
+    { &hf_ethernetframeextendedpm64bit_control_block,                16, NULL, TRUE },
     { &hf_ethernetframeextendedpm64bit_drop_events,                  8, NULL },
     { &hf_ethernetframeextendedpm64bit_octets,                       8, NULL },
     { &hf_ethernetframeextendedpm64bit_frames,                       8, NULL },

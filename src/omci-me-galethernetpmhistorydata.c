@@ -14,7 +14,7 @@ static int hf_galethernetpmhistorydata_discarded_frames = -1;
 
 static const omci_attribute_t galethernetpmhistorydata_attrs[16] = {
     { &hf_galethernetpmhistorydata_interval_end_time, 1, NULL },
-    { &hf_galethernetpmhistorydata_threshold_data_id, 2, NULL },
+    { &hf_galethernetpmhistorydata_threshold_data_id, 2, NULL, TRUE },
     { &hf_galethernetpmhistorydata_discarded_frames,  4, NULL },
 };
 

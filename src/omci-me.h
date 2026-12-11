@@ -23,6 +23,9 @@ typedef struct {
                                        * has filled it in, never captured by value */
     guint16 length;                  /* attribute length in bytes, per G.988 */
     omci_attr_formatter_t formatter; /* optional; NULL = plain proto_tree_add_item */
+    gboolean set_by_create;          /* TRUE if a Create request carries this attribute;
+                                       * omitted (FALSE) entries default from zero-init,
+                                       * so existing tables need no change to add this. */
 } omci_attribute_t;
 
 #endif /* OMCI_ME_H */

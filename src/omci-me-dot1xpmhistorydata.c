@@ -29,7 +29,7 @@ static int hf_dot1xpmhistorydata_eap_failure_frames_generated_autonomously = -1;
 
 static const omci_attribute_t dot1xpmhistorydata_attrs[16] = {
     { &hf_dot1xpmhistorydata_interval_end_time,                             1, NULL },
-    { &hf_dot1xpmhistorydata_threshold_data_1_2_id,                         2, NULL },
+    { &hf_dot1xpmhistorydata_threshold_data_1_2_id,                         2, NULL, TRUE },
     { &hf_dot1xpmhistorydata_eapol_frames_received,                        4, NULL },
     { &hf_dot1xpmhistorydata_eapol_frames_transmitted,                     4, NULL },
     { &hf_dot1xpmhistorydata_eapol_start_frames_received,                  4, NULL },

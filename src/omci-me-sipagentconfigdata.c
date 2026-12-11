@@ -130,21 +130,21 @@ fmt_sipagentconfigdata_redundant_sip_agent_pointer(proto_tree *tree, tvbuff_t *t
 }
 
 static const omci_attribute_t sipagentconfigdata_attrs[16] = {
-    { &hf_sipagentconfigdata_proxy_server_address_pointer,   2, NULL },
-    { &hf_sipagentconfigdata_outbound_proxy_address_pointer, 2, NULL },
-    { &hf_sipagentconfigdata_primary_sip_dns,                4, fmt_sipagentconfigdata_sip_dns },
-    { &hf_sipagentconfigdata_secondary_sip_dns,               4, fmt_sipagentconfigdata_sip_dns },
+    { &hf_sipagentconfigdata_proxy_server_address_pointer,   2, NULL, TRUE },
+    { &hf_sipagentconfigdata_outbound_proxy_address_pointer, 2, NULL, TRUE },
+    { &hf_sipagentconfigdata_primary_sip_dns,                4, fmt_sipagentconfigdata_sip_dns, TRUE },
+    { &hf_sipagentconfigdata_secondary_sip_dns,               4, fmt_sipagentconfigdata_sip_dns, TRUE },
     { &hf_sipagentconfigdata_tcp_udp_pointer,                 2, NULL },
     { &hf_sipagentconfigdata_sip_reg_exp_time,                4, fmt_sipagentconfigdata_reg_exp_time },
     { &hf_sipagentconfigdata_sip_rereg_head_start_time,       4, fmt_sipagentconfigdata_seconds },
-    { &hf_sipagentconfigdata_host_part_uri,                   2, fmt_sipagentconfigdata_host_part_uri },
+    { &hf_sipagentconfigdata_host_part_uri,                   2, fmt_sipagentconfigdata_host_part_uri, TRUE },
     { &hf_sipagentconfigdata_sip_status,                      1, NULL },
-    { &hf_sipagentconfigdata_sip_registrar,                   2, NULL },
-    { &hf_sipagentconfigdata_softswitch,                      4, NULL },
+    { &hf_sipagentconfigdata_sip_registrar,                   2, NULL, TRUE },
+    { &hf_sipagentconfigdata_softswitch,                      4, NULL, TRUE },
     { &hf_sipagentconfigdata_sip_response_table,              5, fmt_sipagentconfigdata_sip_response_table },
-    { &hf_sipagentconfigdata_sip_option_transmit_control,     1, NULL },
-    { &hf_sipagentconfigdata_sip_uri_format,                  1, NULL },
-    { &hf_sipagentconfigdata_redundant_sip_agent_pointer,     2, fmt_sipagentconfigdata_redundant_sip_agent_pointer },
+    { &hf_sipagentconfigdata_sip_option_transmit_control,     1, NULL, TRUE },
+    { &hf_sipagentconfigdata_sip_uri_format,                  1, NULL, TRUE },
+    { &hf_sipagentconfigdata_redundant_sip_agent_pointer,     2, fmt_sipagentconfigdata_redundant_sip_agent_pointer, TRUE },
 };
 
 const omci_attribute_t *

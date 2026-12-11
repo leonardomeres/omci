@@ -18,7 +18,7 @@ static int hf_callcontrolpmhistorydata_analog_port_offhook_timer = -1;
 
 static const omci_attribute_t callcontrolpmhistorydata_attrs[16] = {
     { &hf_callcontrolpmhistorydata_interval_end_time,       1, NULL },
-    { &hf_callcontrolpmhistorydata_threshold_data_1_2_id,   2, NULL },
+    { &hf_callcontrolpmhistorydata_threshold_data_1_2_id,   2, NULL, TRUE },
     { &hf_callcontrolpmhistorydata_call_setup_failures,     4, NULL },
     { &hf_callcontrolpmhistorydata_call_setup_timer,        4, NULL },
     { &hf_callcontrolpmhistorydata_call_terminate_failures, 4, NULL },

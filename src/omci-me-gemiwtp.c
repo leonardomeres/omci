@@ -43,13 +43,13 @@ static const value_string gemiwtp_gal_loopback[] = {
 };
 
 static const omci_attribute_t gemiwtp_attrs[16] = {
-    { &hf_gemiwtp_gem_port_network_ctp_connectivity_pointer, 2, NULL },
-    { &hf_gemiwtp_interworking_option,                       1, NULL },
-    { &hf_gemiwtp_service_profile_pointer,                   2, NULL },
-    { &hf_gemiwtp_interworking_termination_point_pointer,    2, NULL },
+    { &hf_gemiwtp_gem_port_network_ctp_connectivity_pointer, 2, NULL, TRUE },
+    { &hf_gemiwtp_interworking_option,                       1, NULL, TRUE },
+    { &hf_gemiwtp_service_profile_pointer,                   2, NULL, TRUE },
+    { &hf_gemiwtp_interworking_termination_point_pointer,    2, NULL, TRUE },
     { &hf_gemiwtp_pptp_counter,                              1, NULL },
     { &hf_gemiwtp_operational_state,                         1, NULL },
-    { &hf_gemiwtp_gal_profile_pointer,                       2, NULL },
+    { &hf_gemiwtp_gal_profile_pointer,                       2, NULL, TRUE },
     { &hf_gemiwtp_gal_loopback_configuration,                1, NULL },
 };
 

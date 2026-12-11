@@ -116,19 +116,19 @@ fmt_8021pmapperserviceprofile_default_pbit_marking(proto_tree *tree, tvbuff_t *t
 }
 
 static const omci_attribute_t mapperserviceprofile_attrs[16] = {
-    { &hf_8021pmapperserviceprofile_tp_pointer,              2, fmt_8021pmapperserviceprofile_tp_pointer },
-    { &hf_8021pmapperserviceprofile_iwtp_pointer_p0,         2, fmt_8021pmapperserviceprofile_iwtp_pointer },
-    { &hf_8021pmapperserviceprofile_iwtp_pointer_p1,         2, fmt_8021pmapperserviceprofile_iwtp_pointer },
-    { &hf_8021pmapperserviceprofile_iwtp_pointer_p2,         2, fmt_8021pmapperserviceprofile_iwtp_pointer },
-    { &hf_8021pmapperserviceprofile_iwtp_pointer_p3,         2, fmt_8021pmapperserviceprofile_iwtp_pointer },
-    { &hf_8021pmapperserviceprofile_iwtp_pointer_p4,         2, fmt_8021pmapperserviceprofile_iwtp_pointer },
-    { &hf_8021pmapperserviceprofile_iwtp_pointer_p5,         2, fmt_8021pmapperserviceprofile_iwtp_pointer },
-    { &hf_8021pmapperserviceprofile_iwtp_pointer_p6,         2, fmt_8021pmapperserviceprofile_iwtp_pointer },
-    { &hf_8021pmapperserviceprofile_iwtp_pointer_p7,         2, fmt_8021pmapperserviceprofile_iwtp_pointer },
-    { &hf_8021pmapperserviceprofile_unmarked_frame_option,   1, NULL },
+    { &hf_8021pmapperserviceprofile_tp_pointer,              2, fmt_8021pmapperserviceprofile_tp_pointer, TRUE },
+    { &hf_8021pmapperserviceprofile_iwtp_pointer_p0,         2, fmt_8021pmapperserviceprofile_iwtp_pointer, TRUE },
+    { &hf_8021pmapperserviceprofile_iwtp_pointer_p1,         2, fmt_8021pmapperserviceprofile_iwtp_pointer, TRUE },
+    { &hf_8021pmapperserviceprofile_iwtp_pointer_p2,         2, fmt_8021pmapperserviceprofile_iwtp_pointer, TRUE },
+    { &hf_8021pmapperserviceprofile_iwtp_pointer_p3,         2, fmt_8021pmapperserviceprofile_iwtp_pointer, TRUE },
+    { &hf_8021pmapperserviceprofile_iwtp_pointer_p4,         2, fmt_8021pmapperserviceprofile_iwtp_pointer, TRUE },
+    { &hf_8021pmapperserviceprofile_iwtp_pointer_p5,         2, fmt_8021pmapperserviceprofile_iwtp_pointer, TRUE },
+    { &hf_8021pmapperserviceprofile_iwtp_pointer_p6,         2, fmt_8021pmapperserviceprofile_iwtp_pointer, TRUE },
+    { &hf_8021pmapperserviceprofile_iwtp_pointer_p7,         2, fmt_8021pmapperserviceprofile_iwtp_pointer, TRUE },
+    { &hf_8021pmapperserviceprofile_unmarked_frame_option,   1, NULL, TRUE },
     { &hf_8021pmapperserviceprofile_dscp_to_pbit_mapping,   24, fmt_8021pmapperserviceprofile_dscp_to_pbit_mapping },
-    { &hf_8021pmapperserviceprofile_default_pbit_marking,    1, fmt_8021pmapperserviceprofile_default_pbit_marking },
-    { &hf_8021pmapperserviceprofile_tp_type,                 1, NULL },
+    { &hf_8021pmapperserviceprofile_default_pbit_marking,    1, fmt_8021pmapperserviceprofile_default_pbit_marking, TRUE },
+    { &hf_8021pmapperserviceprofile_tp_type,                 1, NULL, TRUE },
 };
 
 const omci_attribute_t *

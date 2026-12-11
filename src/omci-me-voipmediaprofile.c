@@ -77,22 +77,22 @@ fmt_voipmediaprofile_milliseconds(proto_tree *tree, tvbuff_t *tvb, packet_info *
 }
 
 static const omci_attribute_t voipmediaprofile_attrs[16] = {
-    { &hf_voipmediaprofile_fax_mode,                       1, NULL },
-    { &hf_voipmediaprofile_voice_service_profile_pointer,  2, NULL },
-    { &hf_voipmediaprofile_codec_selection_1,              1, NULL },
-    { &hf_voipmediaprofile_packet_period_selection_1,      1, fmt_voipmediaprofile_milliseconds },
-    { &hf_voipmediaprofile_silence_suppression_1,          1, NULL },
-    { &hf_voipmediaprofile_codec_selection_2,              1, NULL },
-    { &hf_voipmediaprofile_packet_period_selection_2,      1, fmt_voipmediaprofile_milliseconds },
-    { &hf_voipmediaprofile_silence_suppression_2,          1, NULL },
-    { &hf_voipmediaprofile_codec_selection_3,              1, NULL },
-    { &hf_voipmediaprofile_packet_period_selection_3,      1, fmt_voipmediaprofile_milliseconds },
-    { &hf_voipmediaprofile_silence_suppression_3,          1, NULL },
-    { &hf_voipmediaprofile_codec_selection_4,              1, NULL },
-    { &hf_voipmediaprofile_packet_period_selection_4,      1, fmt_voipmediaprofile_milliseconds },
-    { &hf_voipmediaprofile_silence_suppression_4,          1, NULL },
-    { &hf_voipmediaprofile_oob_dtmf,                       1, NULL },
-    { &hf_voipmediaprofile_rtp_profile_pointer,            2, NULL },
+    { &hf_voipmediaprofile_fax_mode,                       1, NULL, TRUE },
+    { &hf_voipmediaprofile_voice_service_profile_pointer,  2, NULL, TRUE },
+    { &hf_voipmediaprofile_codec_selection_1,              1, NULL, TRUE },
+    { &hf_voipmediaprofile_packet_period_selection_1,      1, fmt_voipmediaprofile_milliseconds, TRUE },
+    { &hf_voipmediaprofile_silence_suppression_1,          1, NULL, TRUE },
+    { &hf_voipmediaprofile_codec_selection_2,              1, NULL, TRUE },
+    { &hf_voipmediaprofile_packet_period_selection_2,      1, fmt_voipmediaprofile_milliseconds, TRUE },
+    { &hf_voipmediaprofile_silence_suppression_2,          1, NULL, TRUE },
+    { &hf_voipmediaprofile_codec_selection_3,              1, NULL, TRUE },
+    { &hf_voipmediaprofile_packet_period_selection_3,      1, fmt_voipmediaprofile_milliseconds, TRUE },
+    { &hf_voipmediaprofile_silence_suppression_3,          1, NULL, TRUE },
+    { &hf_voipmediaprofile_codec_selection_4,              1, NULL, TRUE },
+    { &hf_voipmediaprofile_packet_period_selection_4,      1, fmt_voipmediaprofile_milliseconds, TRUE },
+    { &hf_voipmediaprofile_silence_suppression_4,          1, NULL, TRUE },
+    { &hf_voipmediaprofile_oob_dtmf,                       1, NULL, TRUE },
+    { &hf_voipmediaprofile_rtp_profile_pointer,            2, NULL, TRUE },
 };
 
 const omci_attribute_t *

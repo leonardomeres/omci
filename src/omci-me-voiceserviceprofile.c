@@ -237,20 +237,20 @@ fmt_voiceserviceprofile_network_specific_extensions_pointer(proto_tree *tree, tv
 }
 
 static const omci_attribute_t voiceserviceprofile_attrs[16] = {
-    { &hf_voiceserviceprofile_announcement_type,                   1, NULL },
-    { &hf_voiceserviceprofile_jitter_target,                       2, fmt_voiceserviceprofile_milliseconds },
-    { &hf_voiceserviceprofile_jitter_buffer_max,                   2, fmt_voiceserviceprofile_jitter_buffer_max },
-    { &hf_voiceserviceprofile_echo_cancel_ind,                     1, NULL },
-    { &hf_voiceserviceprofile_pstn_protocol_variant,                2, NULL },
-    { &hf_voiceserviceprofile_dtmf_digit_levels,                   2, fmt_voiceserviceprofile_dtmf_digit_levels },
-    { &hf_voiceserviceprofile_dtmf_digit_duration,                  2, fmt_voiceserviceprofile_milliseconds },
-    { &hf_voiceserviceprofile_hook_flash_minimum_time,             2, fmt_voiceserviceprofile_hook_flash_time },
-    { &hf_voiceserviceprofile_hook_flash_maximum_time,             2, fmt_voiceserviceprofile_hook_flash_time },
+    { &hf_voiceserviceprofile_announcement_type,                   1, NULL, TRUE },
+    { &hf_voiceserviceprofile_jitter_target,                       2, fmt_voiceserviceprofile_milliseconds, TRUE },
+    { &hf_voiceserviceprofile_jitter_buffer_max,                   2, fmt_voiceserviceprofile_jitter_buffer_max, TRUE },
+    { &hf_voiceserviceprofile_echo_cancel_ind,                     1, NULL, TRUE },
+    { &hf_voiceserviceprofile_pstn_protocol_variant,                2, NULL, TRUE },
+    { &hf_voiceserviceprofile_dtmf_digit_levels,                   2, fmt_voiceserviceprofile_dtmf_digit_levels, TRUE },
+    { &hf_voiceserviceprofile_dtmf_digit_duration,                  2, fmt_voiceserviceprofile_milliseconds, TRUE },
+    { &hf_voiceserviceprofile_hook_flash_minimum_time,             2, fmt_voiceserviceprofile_hook_flash_time, TRUE },
+    { &hf_voiceserviceprofile_hook_flash_maximum_time,             2, fmt_voiceserviceprofile_hook_flash_time, TRUE },
     { &hf_voiceserviceprofile_tone_pattern_table,                  20, fmt_voiceserviceprofile_tone_pattern_table },
     { &hf_voiceserviceprofile_tone_event_table,                     7, fmt_voiceserviceprofile_tone_event_table },
     { &hf_voiceserviceprofile_ringing_pattern_table,                5, fmt_voiceserviceprofile_ringing_pattern_table },
     { &hf_voiceserviceprofile_ringing_event_table,                  7, fmt_voiceserviceprofile_ringing_event_table },
-    { &hf_voiceserviceprofile_network_specific_extensions_pointer,  2, fmt_voiceserviceprofile_network_specific_extensions_pointer },
+    { &hf_voiceserviceprofile_network_specific_extensions_pointer,  2, fmt_voiceserviceprofile_network_specific_extensions_pointer, TRUE },
 };
 
 const omci_attribute_t *

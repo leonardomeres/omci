@@ -523,6 +523,42 @@ dissect_omci_attribute_mask(tvbuff_t *tvb, packet_info *pinfo, proto_tree *tree,
     }
 }
 
+/* Create requests carry no attribute mask: the content is simply the
+ * set-by-create attributes' values, back to back, in attribute-number
+ * order (the ME's instance, attribute #1's usual counterpart, is already
+ * given by the outer header and is never repeated here). Which attributes
+ * are set-by-create is ME-specific, so it comes from each table's
+ * set_by_create flag rather than being inferred from a mask. */
+static void
+dissect_omci_attribute_create_list(tvbuff_t *tvb, packet_info *pinfo, proto_tree *tree,
+                                    guint32 offset, guint32 limit, const omci_attribute_t *attrs)
+{
+    int i;
+
+    for (i = 0; i < 16; i++) {
+        guint16 length;
+        proto_item *item;
+
+        if (!attrs[i].set_by_create)
+            continue;
+
+        length = attrs[i].length;
+        if (length == 0 || offset + length > limit)
+            break;
+
+        if (attrs[i].formatter) {
+            item = attrs[i].formatter(tree, tvb, pinfo, offset, length, *attrs[i].hf);
+        } else if (attrs[i].hf != NULL && *attrs[i].hf != -1) {
+            item = proto_tree_add_item(tree, *attrs[i].hf, tvb, offset, length, ENC_BIG_ENDIAN);
+        } else {
+            item = proto_tree_add_bytes_format(tree, hf_omci_content, tvb, offset, length,
+                                                NULL, "%u bytes, undescribed", length);
+        }
+        proto_item_prepend_text(item, "(%d): ", i + 1);
+        offset += length;
+    }
+}
+
 static int
 dissect_omci(tvbuff_t *tvb, packet_info *pinfo, proto_tree *tree, void *data _U_)
 {
@@ -654,6 +690,10 @@ dissect_omci(tvbuff_t *tvb, packet_info *pinfo, proto_tree *tree, void *data _U_
                 proto_tree_add_item(attr_tree, hf_omci_attr_mask, tvb, mask_abs_offset, 2, ENC_BIG_ENDIAN);
                 dissect_omci_attribute_mask(tvb, pinfo, attr_tree, mask_abs_offset + 2, content_end,
                                              mask, attrs, show_values);
+            } else if (msg_type == OMCI_MT_CREATE && ak == 0) {
+                proto_tree *attr_tree = proto_item_add_subtree(content_item, ett_omci_attributes);
+
+                dissect_omci_attribute_create_list(tvb, pinfo, attr_tree, content_start, content_end, attrs);
             }
         }
 

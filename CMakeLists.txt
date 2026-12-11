@@ -95,7 +95,11 @@ add_library(omci MODULE
 )
 
 target_include_directories(omci PRIVATE ${WIRESHARK_INCLUDE_DIRS})
-target_compile_options(omci PRIVATE ${WIRESHARK_CFLAGS_OTHER} -Wall -Wextra)
+# -Wno-missing-field-initializers: every omci_attribute_t table relies on
+# trailing fields (formatter, set_by_create) defaulting from zero-init for
+# entries that don't need them - that's the documented, intentional pattern
+# in omci-me.h, not an oversight.
+target_compile_options(omci PRIVATE ${WIRESHARK_CFLAGS_OTHER} -Wall -Wextra -Wno-missing-field-initializers)
 target_link_libraries(omci PRIVATE ${WIRESHARK_LIBRARIES})
 set_target_properties(omci PROPERTIES PREFIX "" OUTPUT_NAME "omci")
 

@@ -208,13 +208,13 @@ fmt_evtocd_dscp_to_pbit_mapping(proto_tree *tree, tvbuff_t *tvb, packet_info *pi
 }
 
 static const omci_attribute_t evtocd_attrs[16] = {
-    { &hf_evtocd_association_type,                                    1, NULL },
+    { &hf_evtocd_association_type,                                    1, NULL, TRUE },
     { &hf_evtocd_received_frame_vlan_tagging_operation_table_max_size, 2, NULL },
     { &hf_evtocd_input_tpid,                                          2, fmt_evtocd_tpid },
     { &hf_evtocd_output_tpid,                                         2, fmt_evtocd_tpid },
     { &hf_evtocd_downstream_mode,                                     1, NULL },
     { &hf_evtocd_received_frame_vlan_tag_oper_table,                 16, fmt_evtocd_vlan_tag_oper_table },
-    { &hf_evtocd_associated_me_pointer,                               2, NULL },
+    { &hf_evtocd_associated_me_pointer,                               2, NULL, TRUE },
     { &hf_evtocd_dscp_to_pbit_mapping,                               24, fmt_evtocd_dscp_to_pbit_mapping },
     { &hf_evtocd_enhanced_mode,                                       1, NULL },
 };

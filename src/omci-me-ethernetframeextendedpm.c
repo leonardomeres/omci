@@ -68,7 +68,7 @@ fmt_ethernetframeextendedpm_control_block(proto_tree *tree, tvbuff_t *tvb, packe
 
 static const omci_attribute_t ethernetframeextendedpm_attrs[16] = {
     { &hf_ethernetframeextendedpm_interval_end_time,          1, NULL },
-    { &hf_ethernetframeextendedpm_control_block,             16, fmt_ethernetframeextendedpm_control_block },
+    { &hf_ethernetframeextendedpm_control_block,             16, fmt_ethernetframeextendedpm_control_block, TRUE },
     { &hf_ethernetframeextendedpm_drop_events,                4, NULL },
     { &hf_ethernetframeextendedpm_octets,                     4, NULL },
     { &hf_ethernetframeextendedpm_frames,                     4, NULL },

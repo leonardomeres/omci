@@ -23,7 +23,7 @@ static int hf_iphostpmhistorydata_internal_error = -1;
 
 static const omci_attribute_t iphostpmhistorydata_attrs[16] = {
     { &hf_iphostpmhistorydata_interval_end_time,    1, NULL },
-    { &hf_iphostpmhistorydata_threshold_data_1_2_id, 2, NULL },
+    { &hf_iphostpmhistorydata_threshold_data_1_2_id, 2, NULL, TRUE },
     { &hf_iphostpmhistorydata_icmp_errors,          4, NULL },
     { &hf_iphostpmhistorydata_dns_errors,           4, NULL },
     { &hf_iphostpmhistorydata_dhcp_timeouts,        2, NULL },

@@ -73,14 +73,14 @@ fmt_trafficdescriptor_factory_or_bps(proto_tree *tree, tvbuff_t *tvb, packet_inf
 }
 
 static const omci_attribute_t trafficdescriptor_attrs[16] = {
-    { &hf_trafficdescriptor_cir,                     4, fmt_trafficdescriptor_default_or_bps },
-    { &hf_trafficdescriptor_pir,                     4, fmt_trafficdescriptor_factory_or_bps },
-    { &hf_trafficdescriptor_cbs,                     4, fmt_trafficdescriptor_default_or_bps },
-    { &hf_trafficdescriptor_pbs,                     4, fmt_trafficdescriptor_factory_or_bps },
-    { &hf_trafficdescriptor_colour_mode,             1, NULL },
-    { &hf_trafficdescriptor_ingress_colour_marking,  1, NULL },
-    { &hf_trafficdescriptor_egress_colour_marking,   1, NULL },
-    { &hf_trafficdescriptor_meter_type,              1, NULL },
+    { &hf_trafficdescriptor_cir,                     4, fmt_trafficdescriptor_default_or_bps, TRUE },
+    { &hf_trafficdescriptor_pir,                     4, fmt_trafficdescriptor_factory_or_bps, TRUE },
+    { &hf_trafficdescriptor_cbs,                     4, fmt_trafficdescriptor_default_or_bps, TRUE },
+    { &hf_trafficdescriptor_pbs,                     4, fmt_trafficdescriptor_factory_or_bps, TRUE },
+    { &hf_trafficdescriptor_colour_mode,             1, NULL, TRUE },
+    { &hf_trafficdescriptor_ingress_colour_marking,  1, NULL, TRUE },
+    { &hf_trafficdescriptor_egress_colour_marking,   1, NULL, TRUE },
+    { &hf_trafficdescriptor_meter_type,              1, NULL, TRUE },
 };
 
 const omci_attribute_t *

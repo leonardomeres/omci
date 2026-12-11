@@ -16,7 +16,7 @@ static int hf_galtdmpmhistorydata_buffer_overflows = -1;
 
 static const omci_attribute_t galtdmpmhistorydata_attrs[16] = {
     { &hf_galtdmpmhistorydata_interval_end_time, 1, NULL },
-    { &hf_galtdmpmhistorydata_threshold_data_id, 2, NULL },
+    { &hf_galtdmpmhistorydata_threshold_data_id, 2, NULL, TRUE },
     { &hf_galtdmpmhistorydata_gem_frame_loss,    4, NULL },
     { &hf_galtdmpmhistorydata_buffer_underflows, 4, NULL },
     { &hf_galtdmpmhistorydata_buffer_overflows,  4, NULL },

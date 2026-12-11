@@ -20,7 +20,7 @@ fmt_galethernetprofile_bytes(proto_tree *tree, tvbuff_t *tvb, packet_info *pinfo
 }
 
 static const omci_attribute_t galethernetprofile_attrs[16] = {
-    { &hf_galethernetprofile_maximum_gem_payload_size, 2, fmt_galethernetprofile_bytes },
+    { &hf_galethernetprofile_maximum_gem_payload_size, 2, fmt_galethernetprofile_bytes, TRUE },
 };
 
 const omci_attribute_t *
