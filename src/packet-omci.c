@@ -271,6 +271,7 @@ static int hf_omci_trans_corr = -1;
 static int hf_omci_msg_type_byte = -1;
 static int hf_omci_ar = -1;
 static int hf_omci_ak = -1;
+static int hf_omci_direction = -1;
 static int hf_omci_message_type = -1;
 static int hf_omci_device_id = -1;
 static int hf_omci_me_id = -1;
@@ -622,6 +623,19 @@ dissect_omci(tvbuff_t *tvb, packet_info *pinfo, proto_tree *tree, void *data _U_
     (void) mt_item;
     offset += 1;
 
+    /* OMCI requests always originate at the OLT and responses always
+     * originate at the ONU, regardless of which side actually captured or
+     * forwarded the frame - so direction is derived from AK, not from
+     * Ethernet/IP addresses. Exposed as its own field so it can be added
+     * as a Wireshark column, not just read from the Info column text. */
+    {
+        proto_item *dir_item;
+
+        dir_item = proto_tree_add_string(omci_tree, hf_omci_direction, tvb, 0, 0,
+                                          ak ? "OLT <-- ONU" : "OLT --> ONU");
+        proto_item_set_generated(dir_item);
+    }
+
     dev_id = tvb_get_guint8(tvb, offset);
     extended = (dev_id == 0x0B);
     proto_tree_add_item(omci_tree, hf_omci_device_id, tvb, offset, 1, ENC_BIG_ENDIAN);
@@ -741,16 +755,25 @@ dissect_omci(tvbuff_t *tvb, packet_info *pinfo, proto_tree *tree, void *data _U_
         proto_tree_add_item(omci_tree, hf_omci_trailer, tvb, offset, trailer_len, ENC_NA);
     }
 
-    /* OMCI requests always originate at the OLT and responses always
-     * originate at the ONU, regardless of which side actually captured or
-     * forwarded the frame - so direction is derived from AK, not from
-     * Ethernet/IP addresses. Mirrors the arrow shown by the Lua dissector. */
-    col_add_fstr(pinfo->cinfo, COL_INFO, "%s %s %s %s(%u) Inst=%u",
-                 ak ? "OLT <-- ONU" : "OLT --> ONU",
-                 val_to_str_const(msg_type, omci_message_types, "Unknown"),
-                 ak ? "Response" : "Request",
-                 val_to_str_const(effective_me_class, omci_me_class_names, "Unknown"),
-                 effective_me_class, effective_me_instance);
+    /* Field widths are set to the longest possible value in each column
+     * (longest message type + "Response", longest ME name + widest class
+     * id), so the "|" separators line up across every row in the Info
+     * column, not just the common ones. */
+    {
+        gchar action_buf[40];
+        gchar me_buf[48];
+
+        g_snprintf(action_buf, sizeof(action_buf), "%s %s",
+                   val_to_str_const(msg_type, omci_message_types, "Unknown"),
+                   ak ? "Response" : "Request");
+        g_snprintf(me_buf, sizeof(me_buf), "%s(%u)",
+                   val_to_str_const(effective_me_class, omci_me_class_names, "Unknown"),
+                   effective_me_class);
+
+        col_add_fstr(pinfo->cinfo, COL_INFO, "%s | %-35s | %-43s | Inst=%-5u",
+                     ak ? "OLT <-- ONU" : "OLT --> ONU",
+                     action_buf, me_buf, effective_me_instance);
+    }
 
     proto_item_append_text(ti, ", %s %s, ME: %s",
                             val_to_str_const(msg_type, omci_message_types, "Unknown"),
@@ -763,7 +786,7 @@ dissect_omci(tvbuff_t *tvb, packet_info *pinfo, proto_tree *tree, void *data _U_
     if (have_result) {
         const gchar *result_str = val_to_str_const(result_code, omci_result_codes, "Unknown");
 
-        col_append_fstr(pinfo->cinfo, COL_INFO, " Result=%s", result_str);
+        col_append_fstr(pinfo->cinfo, COL_INFO, " | Result=%s", result_str);
         proto_item_append_text(ti, ", Result: %s", result_str);
     }
 
@@ -786,6 +809,9 @@ proto_register_omci(void)
         { &hf_omci_ak,
           { "AK (Acknowledgement)", "omci.ak", FT_BOOLEAN, 8,
             NULL, 0x20, "Set when this message acknowledges a prior request", HFILL } },
+        { &hf_omci_direction,
+          { "Direction", "omci.direction", FT_STRING, BASE_NONE,
+            NULL, 0x0, "OLT/ONU direction derived from AK, not from Ethernet/IP addresses", HFILL } },
         { &hf_omci_message_type,
           { "Message Type", "omci.message_type", FT_UINT8, BASE_DEC,
             VALS(omci_message_types), 0x1F, NULL, HFILL } },
