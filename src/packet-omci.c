@@ -115,6 +115,60 @@ const omci_attribute_t *omci_me_enhancedfecpmhistorydata_attributes(void);
 void omci_me_multicastsubscribermonitor_register(int proto_omci);
 const omci_attribute_t *omci_me_multicastsubscribermonitor_attributes(void);
 
+void omci_me_voiceserviceprofile_register(int proto_omci);
+const omci_attribute_t *omci_me_voiceserviceprofile_attributes(void);
+
+void omci_me_iphostconfigdata_register(int proto_omci);
+const omci_attribute_t *omci_me_iphostconfigdata_attributes(void);
+
+void omci_me_iphostpmhistorydata_register(int proto_omci);
+const omci_attribute_t *omci_me_iphostpmhistorydata_attributes(void);
+
+void omci_me_tcpudpconfigdata_register(int proto_omci);
+const omci_attribute_t *omci_me_tcpudpconfigdata_attributes(void);
+
+void omci_me_networkaddress_register(int proto_omci);
+const omci_attribute_t *omci_me_networkaddress_attributes(void);
+
+void omci_me_voipconfigdata_register(int proto_omci);
+const omci_attribute_t *omci_me_voipconfigdata_attributes(void);
+
+void omci_me_voipvoicectp_register(int proto_omci);
+const omci_attribute_t *omci_me_voipvoicectp_attributes(void);
+
+void omci_me_callcontrolpmhistorydata_register(int proto_omci);
+const omci_attribute_t *omci_me_callcontrolpmhistorydata_attributes(void);
+
+void omci_me_voiplinestatus_register(int proto_omci);
+const omci_attribute_t *omci_me_voiplinestatus_attributes(void);
+
+void omci_me_voipmediaprofile_register(int proto_omci);
+const omci_attribute_t *omci_me_voipmediaprofile_attributes(void);
+
+void omci_me_rtpprofiledata_register(int proto_omci);
+const omci_attribute_t *omci_me_rtpprofiledata_attributes(void);
+
+void omci_me_rtppmhistorydata_register(int proto_omci);
+const omci_attribute_t *omci_me_rtppmhistorydata_attributes(void);
+
+void omci_me_networkdialplantable_register(int proto_omci);
+const omci_attribute_t *omci_me_networkdialplantable_attributes(void);
+
+void omci_me_voipapplicationserviceprofile_register(int proto_omci);
+const omci_attribute_t *omci_me_voipapplicationserviceprofile_attributes(void);
+
+void omci_me_authenticationsecuritymethod_register(int proto_omci);
+const omci_attribute_t *omci_me_authenticationsecuritymethod_attributes(void);
+
+void omci_me_sipagentconfigdata_register(int proto_omci);
+const omci_attribute_t *omci_me_sipagentconfigdata_attributes(void);
+
+void omci_me_sipuserdata_register(int proto_omci);
+const omci_attribute_t *omci_me_sipuserdata_attributes(void);
+
+void omci_me_ipv6hostconfigdata_register(int proto_omci);
+const omci_attribute_t *omci_me_ipv6hostconfigdata_attributes(void);
+
 static int proto_omci = -1;
 
 static int hf_omci_trans_corr = -1;
@@ -268,6 +322,24 @@ static const omci_me_entry_t omci_me_table[] = {
     { 425, omci_me_ethernetframeextendedpm64bit_attributes }, /* Ethernet frame extended PM 64 bit */
     { 453, omci_me_enhancedfecpmhistorydata_attributes }, /* Enhanced FEC PM History Data */
     { 263, omci_me_anig_attributes }, /* ANI-G */
+    { 58, omci_me_voiceserviceprofile_attributes }, /* Voice service profile */
+    { 134, omci_me_iphostconfigdata_attributes }, /* IP host config data */
+    { 135, omci_me_iphostpmhistorydata_attributes }, /* IP Host Performance Monitoring History Data */
+    { 136, omci_me_tcpudpconfigdata_attributes }, /* TCP/UDP config data */
+    { 137, omci_me_networkaddress_attributes }, /* Network address */
+    { 138, omci_me_voipconfigdata_attributes }, /* VoIP config data */
+    { 139, omci_me_voipvoicectp_attributes }, /* VoIP voice CTP */
+    { 140, omci_me_callcontrolpmhistorydata_attributes }, /* Call control performance monitoring history data */
+    { 141, omci_me_voiplinestatus_attributes }, /* VoIP line status */
+    { 142, omci_me_voipmediaprofile_attributes }, /* VoIP media profile */
+    { 143, omci_me_rtpprofiledata_attributes }, /* RTP profile data */
+    { 144, omci_me_rtppmhistorydata_attributes }, /* RTP performance monitoring history data */
+    { 145, omci_me_networkdialplantable_attributes }, /* Network dial plan table */
+    { 146, omci_me_voipapplicationserviceprofile_attributes }, /* VoIP application service profile */
+    { 148, omci_me_authenticationsecuritymethod_attributes }, /* Authentication security method */
+    { 150, omci_me_sipagentconfigdata_attributes }, /* SIP agent config data */
+    { 153, omci_me_sipuserdata_attributes }, /* SIP user data */
+    { 347, omci_me_ipv6hostconfigdata_attributes }, /* IPv6 host config data */
     { 0, NULL }
 };
 
@@ -586,6 +658,24 @@ proto_register_omci(void)
     omci_me_fecpmhistorydata_register(proto_omci);
     omci_me_enhancedfecpmhistorydata_register(proto_omci);
     omci_me_multicastsubscribermonitor_register(proto_omci);
+    omci_me_voiceserviceprofile_register(proto_omci);
+    omci_me_iphostconfigdata_register(proto_omci);
+    omci_me_iphostpmhistorydata_register(proto_omci);
+    omci_me_tcpudpconfigdata_register(proto_omci);
+    omci_me_networkaddress_register(proto_omci);
+    omci_me_voipconfigdata_register(proto_omci);
+    omci_me_voipvoicectp_register(proto_omci);
+    omci_me_callcontrolpmhistorydata_register(proto_omci);
+    omci_me_voiplinestatus_register(proto_omci);
+    omci_me_voipmediaprofile_register(proto_omci);
+    omci_me_rtpprofiledata_register(proto_omci);
+    omci_me_rtppmhistorydata_register(proto_omci);
+    omci_me_networkdialplantable_register(proto_omci);
+    omci_me_voipapplicationserviceprofile_register(proto_omci);
+    omci_me_authenticationsecuritymethod_register(proto_omci);
+    omci_me_sipagentconfigdata_register(proto_omci);
+    omci_me_sipuserdata_register(proto_omci);
+    omci_me_ipv6hostconfigdata_register(proto_omci);
     register_dissector("omci", dissect_omci, proto_omci);
 }
 
