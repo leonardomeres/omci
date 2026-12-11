@@ -278,6 +278,7 @@ static int hf_omci_me_class = -1;
 static int hf_omci_me_instance = -1;
 static int hf_omci_content_length = -1;
 static int hf_omci_content = -1;
+static int hf_omci_result = -1;
 static int hf_omci_attr_mask = -1;
 static int hf_omci_attr_requested = -1;
 static int hf_omci_reported_me_id = -1;
@@ -371,6 +372,24 @@ static const value_string omci_message_types[] = {
 static const value_string omci_device_ids[] = {
     { 0x0A, "Baseline Message Set" },
     { 0x0B, "Extended Message Set" },
+    { 0, NULL }
+};
+
+/* Result/Reason codes, per ITU-T G.988 clause 11.2.2. This is the first
+ * content byte of (almost) every response, telling whether the request
+ * was processed successfully or why it was rejected. Codes 7 and 8 are
+ * left out, matching the reference OMCI Lua dissector and the Go OMCI
+ * client used to cross-check this against real OLT/ONU captures; a code
+ * that isn't listed here still shows up fine, as "Unknown". */
+static const value_string omci_result_codes[] = {
+    { 0, "Command processed successfully" },
+    { 1, "Command processing error" },
+    { 2, "Command not supported" },
+    { 3, "Parameter error" },
+    { 4, "Unknown managed entity" },
+    { 5, "Unknown managed entity instance" },
+    { 6, "Device busy" },
+    { 9, "Attribute(s) failed or unknown" },
     { 0, NULL }
 };
 
@@ -570,6 +589,8 @@ dissect_omci(tvbuff_t *tvb, packet_info *pinfo, proto_tree *tree, void *data _U_
     guint16 trans_corr, me_class, me_instance;
     guint32 content_len;
     gboolean extended;
+    gboolean have_result = FALSE;
+    guint8 result_code = 0;
 
     static int * const mt_fields[] = {
         &hf_omci_ar,
@@ -663,11 +684,28 @@ dissect_omci(tvbuff_t *tvb, packet_info *pinfo, proto_tree *tree, void *data _U_
     if (content_len > 0) {
         proto_item *content_item = proto_tree_add_item(omci_tree, hf_omci_content, tvb,
                                                          offset, content_len, ENC_NA);
+        proto_tree *content_tree = proto_item_add_subtree(content_item, ett_omci_attributes);
         const omci_attribute_t *attrs = find_me_attributes(effective_me_class);
+        guint32 content_start = offset;
+        guint32 content_end = offset + content_len;
+
+        /* Every response in the baseline message set starts its content with
+         * a 1-byte Result/Reason code (G.988 clause 11.2.2), saying whether
+         * the request - Create, Set, Delete, Get, Reboot, and so on - was
+         * processed successfully or why it was rejected. MIB Upload, MIB
+         * Upload Next, Get All Alarms and Get All Alarms Next are the
+         * baseline exceptions: their responses carry only data, never a
+         * result code. */
+        if (ak == 1 && msg_type != OMCI_MT_MIB_UPLOAD &&
+            msg_type != OMCI_MT_MIB_UPLOAD_NEXT &&
+            msg_type != OMCI_MT_GET_ALL_ALARMS &&
+            msg_type != OMCI_MT_GET_ALL_ALARMS_NEXT) {
+            proto_tree_add_item(content_tree, hf_omci_result, tvb, content_start, 1, ENC_BIG_ENDIAN);
+            have_result = TRUE;
+            result_code = tvb_get_guint8(tvb, content_start);
+        }
 
         if (attrs != NULL) {
-            guint32 content_start = offset;
-            guint32 content_end = offset + content_len;
             guint32 mask_offset = 0;    /* relative to content_start */
             gboolean have_mask = FALSE;
             gboolean show_values = TRUE;
@@ -685,15 +723,12 @@ dissect_omci(tvbuff_t *tvb, packet_info *pinfo, proto_tree *tree, void *data _U_
             if (have_mask && mask_offset + 2 <= content_len) {
                 guint32 mask_abs_offset = content_start + mask_offset;
                 guint16 mask = tvb_get_ntohs(tvb, mask_abs_offset);
-                proto_tree *attr_tree = proto_item_add_subtree(content_item, ett_omci_attributes);
 
-                proto_tree_add_item(attr_tree, hf_omci_attr_mask, tvb, mask_abs_offset, 2, ENC_BIG_ENDIAN);
-                dissect_omci_attribute_mask(tvb, pinfo, attr_tree, mask_abs_offset + 2, content_end,
+                proto_tree_add_item(content_tree, hf_omci_attr_mask, tvb, mask_abs_offset, 2, ENC_BIG_ENDIAN);
+                dissect_omci_attribute_mask(tvb, pinfo, content_tree, mask_abs_offset + 2, content_end,
                                              mask, attrs, show_values);
             } else if (msg_type == OMCI_MT_CREATE && ak == 0) {
-                proto_tree *attr_tree = proto_item_add_subtree(content_item, ett_omci_attributes);
-
-                dissect_omci_attribute_create_list(tvb, pinfo, attr_tree, content_start, content_end, attrs);
+                dissect_omci_attribute_create_list(tvb, pinfo, content_tree, content_start, content_end, attrs);
             }
         }
 
@@ -721,6 +756,16 @@ dissect_omci(tvbuff_t *tvb, packet_info *pinfo, proto_tree *tree, void *data _U_
                             val_to_str_const(msg_type, omci_message_types, "Unknown"),
                             ak ? "Response" : "Request",
                             val_to_str_const(effective_me_class, omci_me_class_names, "Unknown"));
+
+    /* Surface the Result/Reason code right away, in the Info column and in
+     * the top-level summary line, so a failed Create/Set (or any other
+     * rejected request) stands out without opening the content subtree. */
+    if (have_result) {
+        const gchar *result_str = val_to_str_const(result_code, omci_result_codes, "Unknown");
+
+        col_append_fstr(pinfo->cinfo, COL_INFO, " Result=%s", result_str);
+        proto_item_append_text(ti, ", Result: %s", result_str);
+    }
 
     return tvb_captured_length(tvb);
 }
@@ -762,6 +807,9 @@ proto_register_omci(void)
         { &hf_omci_content,
           { "Content", "omci.content", FT_BYTES, BASE_NONE,
             NULL, 0x0, NULL, HFILL } },
+        { &hf_omci_result,
+          { "Result", "omci.result", FT_UINT8, BASE_DEC,
+            VALS(omci_result_codes), 0x0, "Result/Reason code of the request this message responds to", HFILL } },
         { &hf_omci_attr_mask,
           { "Attribute Mask", "omci.attr_mask", FT_UINT16, BASE_CUSTOM,
             CF_FUNC(attr_mask_format), 0x0, NULL, HFILL } },
