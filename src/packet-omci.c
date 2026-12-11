@@ -287,6 +287,18 @@ static int hf_omci_reported_me_class = -1;
 static int hf_omci_reported_me_instance = -1;
 static int hf_omci_trailer = -1;
 
+/* Software Image (ME class 7) download/activate/commit action messages
+ * (G.988 Appendix A.2.23-A.3.32); see dissect_omci_software_download(). */
+static int hf_omci_sw_window_size = -1;
+static int hf_omci_sw_image_size = -1;
+static int hf_omci_sw_circuit_pack_count = -1;
+static int hf_omci_sw_image_instance = -1;
+static int hf_omci_sw_instances_responding = -1;
+static int hf_omci_sw_section_number = -1;
+static int hf_omci_sw_section_data = -1;
+static int hf_omci_sw_crc32 = -1;
+static int hf_omci_sw_activate_action = -1;
+
 static int ett_omci = -1;
 static int ett_omci_msg_type = -1;
 static int ett_omci_me_id = -1;
@@ -390,6 +402,15 @@ static const value_string omci_result_codes[] = {
     { 5, "Unknown managed entity instance" },
     { 6, "Device busy" },
     { 9, "Attribute(s) failed or unknown" },
+    { 0, NULL }
+};
+
+/* Activate Software request, byte 9 bits 1-2 (G.988 Appendix A.3.29). */
+static const value_string omci_sw_activate_actions[] = {
+    { 0, "Activate image unconditionally" },
+    { 1, "Activate image only if no POTS/VoIP calls are in progress" },
+    { 2, "Activate image only if no emergency call is in progress" },
+    { 3, "Reserved" },
     { 0, NULL }
 };
 
@@ -578,6 +599,176 @@ dissect_omci_attribute_create_list(tvbuff_t *tvb, packet_info *pinfo, proto_tree
     }
 }
 
+/* Software Image (ME class 7) download/activate/commit action messages:
+ * Start/End Software Download, Download Section, Activate Software and
+ * Commit Software (G.988 Appendix A.2.23-A.2.28 extended, A.3.23-A.3.32
+ * baseline). Their content is fixed, message-type-specific framing, not an
+ * attribute mask or create list, so it is dissected here rather than
+ * through the generic attribute walker. The relative content offsets are
+ * identical between the baseline and extended message sets (the extended
+ * set's 2-byte content-length field is already consumed by the caller
+ * before `offset` is computed), so one code path covers both.
+ *
+ * `offset` already points past the leading Result/Reason byte that every
+ * response in this range carries (shown generically by the caller via
+ * hf_omci_result) - callers pass content_start for a request and
+ * content_start + 1 for a response. */
+static void
+dissect_omci_software_download(tvbuff_t *tvb, proto_tree *tree,
+                                guint32 offset, guint32 limit, guint8 msg_type, gboolean ak)
+{
+    switch (msg_type) {
+    case OMCI_MT_START_SOFTWARE_DOWNLOAD:
+        if (!ak) {
+            /* Window size-1 (1), Image size (4), Number of circuit packs
+             * to update in parallel (1, spec range 1..9), then one 2-byte
+             * software image ME ID per circuit pack. Real OLTs (e.g.
+             * Nokia) have been seen sending 0 here while still including
+             * one ME ID entry, so a 0 count is treated as 1. */
+            guint8 window_size_m1, pack_count;
+            guint32 i, n;
+
+            if (offset + 6 > limit)
+                break;
+            window_size_m1 = tvb_get_guint8(tvb, offset);
+            proto_tree_add_uint(tree, hf_omci_sw_window_size, tvb, offset, 1, window_size_m1 + 1);
+            offset += 1;
+
+            proto_tree_add_item(tree, hf_omci_sw_image_size, tvb, offset, 4, ENC_BIG_ENDIAN);
+            offset += 4;
+
+            pack_count = tvb_get_guint8(tvb, offset);
+            proto_tree_add_item(tree, hf_omci_sw_circuit_pack_count, tvb, offset, 1, ENC_BIG_ENDIAN);
+            offset += 1;
+
+            n = pack_count > 0 ? pack_count : 1;
+            for (i = 0; i < n && offset + 2 <= limit; i++) {
+                proto_item *item = proto_tree_add_item(tree, hf_omci_sw_image_instance, tvb, offset, 2, ENC_BIG_ENDIAN);
+                proto_item_prepend_text(item, "Circuit pack #%u: ", i + 1);
+                offset += 2;
+            }
+        } else {
+            /* Window size-1 (1, a counter-proposal), Number of instances
+             * responding (1, spec range 0..9 - 0 means the single-target
+             * case with no array that follows), then (ME ID, Result) pairs. */
+            guint8 window_size_m1, n_resp;
+            guint32 i;
+
+            if (offset + 2 > limit)
+                break;
+            window_size_m1 = tvb_get_guint8(tvb, offset);
+            proto_tree_add_uint(tree, hf_omci_sw_window_size, tvb, offset, 1, window_size_m1 + 1);
+            offset += 1;
+
+            n_resp = tvb_get_guint8(tvb, offset);
+            proto_tree_add_item(tree, hf_omci_sw_instances_responding, tvb, offset, 1, ENC_BIG_ENDIAN);
+            offset += 1;
+
+            for (i = 0; i < n_resp && offset + 3 <= limit; i++) {
+                proto_item *item;
+
+                item = proto_tree_add_item(tree, hf_omci_sw_image_instance, tvb, offset, 2, ENC_BIG_ENDIAN);
+                proto_item_prepend_text(item, "Circuit pack #%u: ", i + 1);
+                offset += 2;
+
+                item = proto_tree_add_item(tree, hf_omci_result, tvb, offset, 1, ENC_BIG_ENDIAN);
+                proto_item_prepend_text(item, "Circuit pack #%u ", i + 1);
+                offset += 1;
+            }
+        }
+        break;
+
+    case OMCI_MT_DOWNLOAD_SECTION:
+        if (!ak) {
+            /* Download section number (1, 0-based on the wire), then the
+             * section's image data (up to 31 bytes baseline, 0-padded on
+             * the final, partial section). */
+            if (offset + 1 > limit)
+                break;
+            proto_tree_add_item(tree, hf_omci_sw_section_number, tvb, offset, 1, ENC_BIG_ENDIAN);
+            offset += 1;
+            if (offset < limit)
+                proto_tree_add_item(tree, hf_omci_sw_section_data, tvb, offset, limit - offset, ENC_NA);
+        } else {
+            /* Download section number (1) echoing the request. */
+            if (offset + 1 > limit)
+                break;
+            proto_tree_add_item(tree, hf_omci_sw_section_number, tvb, offset, 1, ENC_BIG_ENDIAN);
+        }
+        break;
+
+    case OMCI_MT_END_SOFTWARE_DOWNLOAD:
+        if (!ak) {
+            /* CRC-32 over the whole image (4), Image size (4), Number of
+             * parallel download instances (1, spec range 1..9, same 0
+             * quirk as Start Software Download), then one 2-byte software
+             * image ME ID per instance. */
+            guint8 n_inst;
+            guint32 i, n;
+
+            if (offset + 9 > limit)
+                break;
+            proto_tree_add_item(tree, hf_omci_sw_crc32, tvb, offset, 4, ENC_BIG_ENDIAN);
+            offset += 4;
+
+            proto_tree_add_item(tree, hf_omci_sw_image_size, tvb, offset, 4, ENC_BIG_ENDIAN);
+            offset += 4;
+
+            n_inst = tvb_get_guint8(tvb, offset);
+            proto_tree_add_item(tree, hf_omci_sw_circuit_pack_count, tvb, offset, 1, ENC_BIG_ENDIAN);
+            offset += 1;
+
+            n = n_inst > 0 ? n_inst : 1;
+            for (i = 0; i < n && offset + 2 <= limit; i++) {
+                proto_item *item = proto_tree_add_item(tree, hf_omci_sw_image_instance, tvb, offset, 2, ENC_BIG_ENDIAN);
+                proto_item_prepend_text(item, "Circuit pack #%u: ", i + 1);
+                offset += 2;
+            }
+        } else {
+            /* Number of instances responding (1, spec range 0..9 - 0 means
+             * the single-target case with no array that follows), then
+             * (ME ID, Result) pairs; byte 9's Result (already shown
+             * generically) reports "device busy" as long as any instance
+             * is still being written to non-volatile storage. */
+            guint8 n_resp;
+            guint32 i;
+
+            if (offset + 1 > limit)
+                break;
+            n_resp = tvb_get_guint8(tvb, offset);
+            proto_tree_add_item(tree, hf_omci_sw_instances_responding, tvb, offset, 1, ENC_BIG_ENDIAN);
+            offset += 1;
+
+            for (i = 0; i < n_resp && offset + 3 <= limit; i++) {
+                proto_item *item;
+
+                item = proto_tree_add_item(tree, hf_omci_sw_image_instance, tvb, offset, 2, ENC_BIG_ENDIAN);
+                proto_item_prepend_text(item, "Circuit pack #%u: ", i + 1);
+                offset += 2;
+
+                item = proto_tree_add_item(tree, hf_omci_result, tvb, offset, 1, ENC_BIG_ENDIAN);
+                proto_item_prepend_text(item, "Circuit pack #%u ", i + 1);
+                offset += 1;
+            }
+        }
+        break;
+
+    case OMCI_MT_ACTIVATE_SOFTWARE:
+        /* Request: which image instance to activate, and under what
+         * condition (byte 9 bits 1-2). Response: only the generic Result
+         * byte, nothing more. */
+        if (!ak && offset + 1 <= limit)
+            proto_tree_add_item(tree, hf_omci_sw_activate_action, tvb, offset, 1, ENC_BIG_ENDIAN);
+        break;
+
+    case OMCI_MT_COMMIT_SOFTWARE:
+    default:
+        /* Commit Software's request has no content at all, and its
+         * response carries only the generic Result byte. */
+        break;
+    }
+}
+
 static int
 dissect_omci(tvbuff_t *tvb, packet_info *pinfo, proto_tree *tree, void *data _U_)
 {
@@ -745,6 +936,11 @@ dissect_omci(tvbuff_t *tvb, packet_info *pinfo, proto_tree *tree, void *data _U_
             }
         }
 
+        if (msg_type >= OMCI_MT_START_SOFTWARE_DOWNLOAD && msg_type <= OMCI_MT_COMMIT_SOFTWARE) {
+            guint32 sw_offset = content_start + (have_result ? 1 : 0);
+            dissect_omci_software_download(tvb, content_tree, sw_offset, content_end, msg_type, ak);
+        }
+
         offset += content_len;
     }
 
@@ -853,6 +1049,33 @@ proto_register_omci(void)
         { &hf_omci_trailer,
           { "Trailer", "omci.trailer", FT_BYTES, BASE_NONE,
             NULL, 0x0, NULL, HFILL } },
+        { &hf_omci_sw_window_size,
+          { "Window Size", "omci.sw.window_size", FT_UINT8, BASE_DEC,
+            NULL, 0x0, "Decoded value; sent on the wire as (window size - 1)", HFILL } },
+        { &hf_omci_sw_image_size,
+          { "Image Size", "omci.sw.image_size", FT_UINT32, BASE_DEC,
+            NULL, 0x0, "Software image size, in bytes", HFILL } },
+        { &hf_omci_sw_circuit_pack_count,
+          { "Number of Circuit Packs", "omci.sw.circuit_pack_count", FT_UINT8, BASE_DEC,
+            NULL, 0x0, "Number of circuit packs to be updated in parallel", HFILL } },
+        { &hf_omci_sw_image_instance,
+          { "Software Image ME ID", "omci.sw.image_instance", FT_UINT16, BASE_HEX,
+            NULL, 0x0, "MS byte: slot number (0 = ONU-G); LS byte: instance 0/1, or vendor-specific", HFILL } },
+        { &hf_omci_sw_instances_responding,
+          { "Number of Instances Responding", "omci.sw.instances_responding", FT_UINT8, BASE_DEC,
+            NULL, 0x0, NULL, HFILL } },
+        { &hf_omci_sw_section_number,
+          { "Download Section Number", "omci.sw.section_number", FT_UINT8, BASE_DEC,
+            NULL, 0x0, NULL, HFILL } },
+        { &hf_omci_sw_section_data,
+          { "Image Data", "omci.sw.section_data", FT_BYTES, BASE_NONE,
+            NULL, 0x0, NULL, HFILL } },
+        { &hf_omci_sw_crc32,
+          { "CRC-32", "omci.sw.crc32", FT_UINT32, BASE_HEX,
+            NULL, 0x0, "Computed over the whole software image, excluding padding (ITU-T I.363.5)", HFILL } },
+        { &hf_omci_sw_activate_action,
+          { "Activate Action", "omci.sw.activate_action", FT_UINT8, BASE_DEC,
+            VALS(omci_sw_activate_actions), 0x0, NULL, HFILL } },
     };
 
     static int *ett[] = {
