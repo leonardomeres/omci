@@ -2,8 +2,7 @@
  * Per-attribute dissection for the Equipment Protection Profile
  * Managed Entity (class 159).
  *
- * No dedicated Dissect function exists in the Go source of truth for this
- * class, so attributes are plain, matching Go's generic fallback.
+ * All attributes are plain, with no special formatting needed.
  */
 
 #include "omci-me.h"

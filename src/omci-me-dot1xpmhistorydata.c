@@ -2,9 +2,7 @@
  * Per-attribute dissection for the Dot1X Performance Monitoring History
  * Data Managed Entity (class 292).
  *
- * No dedicated Dissect function exists in the Go source of truth for this
- * class, so all attributes are plain counters, matching Go's generic
- * fallback.
+ * All attributes are plain counters with no special formatting needed.
  */
 
 #include "omci-me.h"

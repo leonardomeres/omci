@@ -12,38 +12,32 @@ ME is almost entirely additive: one new file, two lines wired into
 `packet-omci.c`, one line in `CMakeLists.txt`. Read `src/omci-me-anig.c`
 first — it is the reference implementation for everything below.
 
-## Source of truth: the Go tool, not the Lua dissectors
+## Source of truth: ITU-T G.988, validated against real captures
 
-Base attribute names, lengths and value semantics on
-`omci_tools/internal/omci/me.go` (the `DissectXxx` function for this ME) and
-`omci_tools/internal/definition/manage_entities.go` (the ME's `Attributes`
-map — name + length + `set-by-create` flag) and `attributes.go` (enum/value
-maps like `IsEnabled`, `ArcOption`, `AdministrativeState`, etc.). This
-project's standing decision is that the Go tool is more current than the
-older Lua dissectors under `omci-wireshark-dissector/`; don't port from Lua.
+Base attribute names, lengths and value semantics on the ITU-T G.988
+specification's definition of the ME (the Managed Entity's attribute table
+in clause 9 or 11 of the spec, as applicable). `src/omci-me-anig.c` is the
+reference implementation for the shapes attribute formatting tends to take
+(scaled units, signed/unsigned decisions, sentinel values, conditional
+text) — match its style for a new ME rather than inventing a new one.
 
-**Exclude vendor-specific content.** Skip any `Dissect*` function or
-attribute that is vendor-specific rather than standard ITU-T G.988 (e.g.
-`DissectAdtnSourceMacAddressMatch` is Adtran-specific — there will be others
-as more MEs are ported). This mirrors the existing exclusion of FiberHome/
-vendor-range ME classes from `omci-me-class-names.inc`. If unsure whether
-something is a vendor extension, ask rather than guessing.
+**Exclude vendor-specific content.** Only standard ITU-T G.988 attributes
+and ME classes belong here — this mirrors the existing exclusion of
+vendor-range ME classes (ID `0xFF00` and above) from
+`omci-me-class-names.inc`. If unsure whether something is a vendor
+extension, ask rather than guessing.
 
-**Never trust the Go source blindly, and don't trust your own first guess
-either.** `DissectAniG`'s attributes 15/16 looked fine at a glance but are
-actually silently broken (`BytesToSignedInt()` only handles 2-byte input, so
-it always returns 0 for these 1-byte attributes — always reports `0.0 dBm`
-regardless of the real byte). My own first replacement guess (mirror
-attributes 11/12: unsigned byte, `0xFF` sentinel, ÷2.0) was also wrong — it
-produced `Lower > Upper` on real traffic, which is physically backwards for
-a threshold pair. The actual answer (signed byte) only became clear by
+**Don't trust your first guess.** ANI-G's attributes 15/16 (Lower/Upper
+transmit power threshold) look at a glance like they should mirror
+attributes 11/12 (unsigned byte, `0xFF` sentinel, ÷2.0) — but that produced
+`Lower > Upper` on real traffic, which is physically backwards for a
+threshold pair. The actual answer (signed byte) only became clear by
 checking real captures. So: when a value's encoding is remotely ambiguous
 (sign, scale, sentinel, bit order), don't ship your first plausible formula.
 Validate it (see "Validating a value's encoding" below), and if it stays
 ambiguous after that, surface the specific evidence (exact pcap path, frame
 number, raw bytes, the competing interpretations) and ask — don't guess
-silently. **Leave `omci_tools` itself untouched** even when you find a real
-bug there — report it, don't fix it, unless separately asked to.
+silently.
 
 ## File structure for one ME
 
@@ -64,7 +58,7 @@ name, e.g. `omci-me-unig.c` for UNI-G). It needs:
    name `omci.<name>.<attr_snake_case>`.
 3. For attributes that are a plain integer or a simple enum lookup, no
    formatter is needed — just give the hf field `VALS(some_value_string)`
-   (ported from the Go `attributes.go` map of the same meaning) and let the
+   (built from the G.988 spec's value table for that attribute) and let the
    generic walker's default `proto_tree_add_item` path handle it. Only write
    a custom formatter function (`omci_attr_formatter_t`) for attributes
    needing real value transformation: scaled units, signed/unsigned
@@ -72,8 +66,8 @@ name, e.g. `omci-me-unig.c` for UNI-G). It needs:
    `omci-me-anig.c` for three different shapes of this).
 4. The `static const omci_attribute_t <name>_attrs[16] = { ... }` table
    itself, and the two exported functions. Each entry is
-   `{ &hf_xxx, length, formatter, set_by_create }` — `set_by_create` (from
-   the Go `AttributeDetails.SetByCreate` field for that attribute) controls
+   `{ &hf_xxx, length, formatter, set_by_create }` — `set_by_create` (per
+   the G.988 spec's "set-by-create" column for that attribute) controls
    whether a Create request shows this attribute; it can be omitted
    (defaults to `FALSE` via zero-init) for every attribute that isn't
    set-by-create, so most existing entries only ever had 3 fields and don't
@@ -133,9 +127,8 @@ WIRESHARK_PLUGIN_DIR="$PLUGDIR" tshark -r <capture.pcap> -Y "omci.me_class==<cla
 ```
 
 Find real traffic for the new ME across the pcaps already on this machine
-(`~/Downloads/*.pcap*`, `~/Documents/GPON/OMCI_PCAP_Samples/`,
-`~/*.pcap`, `~/Documents/GitHub/omci_tools/*.pcap`) rather than relying on a
-single file — this project has dozens of real captures from many vendors,
+(`~/Downloads/*.pcap*`, `~/Documents/GPON/OMCI_PCAP_Samples/`, `~/*.pcap`)
+rather than relying on a single file — this project has dozens of real captures from many vendors,
 and cross-checking several is what caught the ANI-G 15/16 bug. A quick
 survey:
 
@@ -151,7 +144,7 @@ look right.
 
 ## Validating a value's encoding when it's ambiguous
 
-When a formula's correctness isn't obvious from the Go source alone (it was
+When a formula's correctness isn't obvious from the spec alone (it was
 wrong once already), use real data as the tiebreaker, cheapest check first:
 
 1. **Internal consistency within one ME instance.** Lower/Upper pairs,

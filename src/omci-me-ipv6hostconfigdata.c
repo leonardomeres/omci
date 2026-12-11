@@ -4,11 +4,9 @@
  *
  * Note: attributes 9 (Current address table, 24 bytes), 13 (On-link prefix,
  * 17 bytes) and 14 (Current on-link prefix table, 26 bytes) are composite /
- * variable-shape fields that the Go source of truth itself cannot decode
- * (it routes them through a single-address helper that only accepts 4 or
- * 16 byte input, and falls back to an "Invalid IP address length" string
- * for these). Rather than reproduce that no-op, they are shown as raw
- * bytes here.
+ * variable-shape fields, not single fixed-length addresses, so they are
+ * shown as raw bytes here rather than forced through a single-address
+ * formatter.
  */
 
 #include "omci-me.h"

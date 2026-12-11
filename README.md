@@ -3,8 +3,7 @@
 A native C Wireshark dissector (compiled plugin, no Lua required) for ITU-T
 G.988 OMCI (ONT Management and Control Interface) traffic.
 
-It understands the same three capture encapsulations as this project's Go
-tooling (`omci_tools/internal/omci/parser.go`):
+It understands three capture encapsulations:
 
 - **Ethertype `0x88B5`** — OMCI carried bare as the Ethernet payload.
 - **Ethertype `0xA8C8`** (IEEE 1904.2 / TiBIT), with or without an 802.1Q
@@ -16,7 +15,7 @@ tooling (`omci_tools/internal/omci/parser.go`):
 Once installed, any of these show up decoded in Wireshark/tshark with no
 extra setup — no `init.lua` edits, no Lua plugin install.
 
-## Current scope (v1)
+## Current scope
 
 Decodes the OMCI PDU header fully: Transaction Correlation ID, Message Type
 (with AR/AK flags), Device ID (baseline vs. extended message set), Managed
@@ -25,16 +24,34 @@ it also decodes the *reported* ME class/instance embedded in the content,
 which is normally far more useful than the outer header's fixed `OntData`/
 instance 0.
 
-Message content and trailer bytes are shown as raw bytes — **not** yet
-broken down per-attribute. The ME class name table has 83 entries (ported
-from `omci_tools/internal/definition/me_class_names.go`, standard ITU-T
-G.988 classes only — vendor-specific classes, ID `0xFF00` and above, are
-intentionally excluded); classes outside that set show as a bare numeric
-ID. Per-ME attribute layouts exist in Lua form already in
-`~/Documents/GitHub/omci-wireshark-dissector/other-olt/omci.lua` (the
-`omci_def` table) and are a natural source for a v2 that adds attribute
-decoding — any vendor-specific entries there should be excluded the same
-way.
+On top of the header, every one of the 83 standard ITU-T G.988 Managed
+Entity classes (vendor-specific classes, ID `0xFF00` and above, are
+intentionally excluded) has a dedicated per-attribute dissector, so message
+content is broken down field by field instead of shown as raw bytes:
+
+- **Create** requests — every attribute in the create argument list.
+- **Set** and **Get** requests/responses — the attribute mask plus each
+  attribute's value (values are omitted for a Get request, which only
+  carries the mask).
+- **MIB Upload Next** responses — the reported ME's attributes, read with
+  that ME's own attribute table.
+- The **Result/Reason** code carried in every other response (Create,
+  Delete, Reboot, etc.), surfaced both in the Info column and as its own
+  field.
+
+A class outside that set of 83 still shows as a bare numeric ID, with its
+content left as raw bytes.
+
+### Columns and packet list view
+
+Direction (OLT→ONU vs. ONU→OLT, derived from the AK flag rather than from
+Ethernet/IP addresses), Message Type, ME Class, Instance and Result are
+each exposed as their own field (`omci.direction`, `omci.message_type`,
+`omci.me_id`, `omci.me_instance`, `omci.result`), so they can be added as
+packet-list columns (right-click any decoded field → **Apply as Column**)
+for a view like this:
+
+![Wireshark packet list and attribute tree for an OMCI Set request/response](docs/wireshark-view.png)
 
 ## Building
 

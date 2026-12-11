@@ -1,6 +1,5 @@
 /* packet-omci-brcm.c
- * Dissector for the Broadcom "Aspen" debug UDP encapsulation of OMCI,
- * as read by omci_tools/internal/omci/parser.go (ExtractOmciPayload).
+ * Dissector for the Broadcom "Aspen" debug UDP encapsulation of OMCI.
  *
  * UDP port 50200 (either side). A 2-byte type field at offset 16 says which
  * direction and how long the debug header is before the OMCI PDU starts:

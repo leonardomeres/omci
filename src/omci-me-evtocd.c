@@ -101,7 +101,7 @@ evtocd_get_bits(const guint8 *data, int bit_offset, int bit_length)
 
 /* Attribute 6 (Received frame VLAN tag oper table): 16 bytes / 128 bits,
  * packed per the G.988 "Received frame VLAN tagging operation table" row
- * layout (definition.ReceivedFramefields in the Go source), MSB-first:
+ * layout, MSB-first:
  *
  *   bits   0- 3  Filter Outer Priority   (4)
  *   bits   4-16  Filter Outer VID        (13)

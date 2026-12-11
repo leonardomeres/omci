@@ -2,9 +2,8 @@
  * Per-attribute dissection for the IP Host Performance Monitoring
  * History Data Managed Entity (class 135).
  *
- * No dedicated Dissect function exists in the Go source of truth for this
- * class, so all attributes are plain counters/values, matching Go's
- * generic fallback.
+ * All attributes are plain counters/values with no special formatting
+ * needed.
  */
 
 #include "omci-me.h"

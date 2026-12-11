@@ -379,9 +379,8 @@ static const value_string omci_device_ids[] = {
 /* Result/Reason codes, per ITU-T G.988 clause 11.2.2. This is the first
  * content byte of (almost) every response, telling whether the request
  * was processed successfully or why it was rejected. Codes 7 and 8 are
- * left out, matching the reference OMCI Lua dissector and the Go OMCI
- * client used to cross-check this against real OLT/ONU captures; a code
- * that isn't listed here still shows up fine, as "Unknown". */
+ * left out, matching real OLT/ONU captures; a code that isn't listed here
+ * still shows up fine, as "Unknown". */
 static const value_string omci_result_codes[] = {
     { 0, "Command processed successfully" },
     { 1, "Command processing error" },
