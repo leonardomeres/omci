@@ -28,6 +28,20 @@ add_library(omci MODULE
     src/omci-me-protectiondata.c
     src/omci-me-portmappingpackageg.c
     src/omci-me-dot1ratelimiter.c
+    src/omci-me-ethernetpmhistorydata.c
+    src/omci-me-macbridgepmhistorydata.c
+    src/omci-me-macbridgeportpmhistorydata.c
+    src/omci-me-ethernetpmhistorydata2.c
+    src/omci-me-ethernetpmhistorydata3.c
+    src/omci-me-ethernetpmhistorydata4.c
+    src/omci-me-ethernetframepmhistorydatads.c
+    src/omci-me-ethernetframepmhistorydataus.c
+    src/omci-me-ethernetframeextendedpm64bit.c
+    src/omci-me-galtdmpmhistorydata.c
+    src/omci-me-galethernetpmhistorydata.c
+    src/omci-me-fecpmhistorydata.c
+    src/omci-me-enhancedfecpmhistorydata.c
+    src/omci-me-multicastsubscribermonitor.c
 )
 
 target_include_directories(omci PRIVATE ${WIRESHARK_INCLUDE_DIRS})

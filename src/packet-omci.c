@@ -73,6 +73,48 @@ const omci_attribute_t *omci_me_portmappingpackageg_attributes(void);
 void omci_me_dot1ratelimiter_register(int proto_omci);
 const omci_attribute_t *omci_me_dot1ratelimiter_attributes(void);
 
+void omci_me_ethernetpmhistorydata_register(int proto_omci);
+const omci_attribute_t *omci_me_ethernetpmhistorydata_attributes(void);
+
+void omci_me_macbridgepmhistorydata_register(int proto_omci);
+const omci_attribute_t *omci_me_macbridgepmhistorydata_attributes(void);
+
+void omci_me_macbridgeportpmhistorydata_register(int proto_omci);
+const omci_attribute_t *omci_me_macbridgeportpmhistorydata_attributes(void);
+
+void omci_me_ethernetpmhistorydata2_register(int proto_omci);
+const omci_attribute_t *omci_me_ethernetpmhistorydata2_attributes(void);
+
+void omci_me_ethernetpmhistorydata3_register(int proto_omci);
+const omci_attribute_t *omci_me_ethernetpmhistorydata3_attributes(void);
+
+void omci_me_ethernetpmhistorydata4_register(int proto_omci);
+const omci_attribute_t *omci_me_ethernetpmhistorydata4_attributes(void);
+
+void omci_me_ethernetframepmhistorydatads_register(int proto_omci);
+const omci_attribute_t *omci_me_ethernetframepmhistorydatads_attributes(void);
+
+void omci_me_ethernetframepmhistorydataus_register(int proto_omci);
+const omci_attribute_t *omci_me_ethernetframepmhistorydataus_attributes(void);
+
+void omci_me_ethernetframeextendedpm64bit_register(int proto_omci);
+const omci_attribute_t *omci_me_ethernetframeextendedpm64bit_attributes(void);
+
+void omci_me_galtdmpmhistorydata_register(int proto_omci);
+const omci_attribute_t *omci_me_galtdmpmhistorydata_attributes(void);
+
+void omci_me_galethernetpmhistorydata_register(int proto_omci);
+const omci_attribute_t *omci_me_galethernetpmhistorydata_attributes(void);
+
+void omci_me_fecpmhistorydata_register(int proto_omci);
+const omci_attribute_t *omci_me_fecpmhistorydata_attributes(void);
+
+void omci_me_enhancedfecpmhistorydata_register(int proto_omci);
+const omci_attribute_t *omci_me_enhancedfecpmhistorydata_attributes(void);
+
+void omci_me_multicastsubscribermonitor_register(int proto_omci);
+const omci_attribute_t *omci_me_multicastsubscribermonitor_attributes(void);
+
 static int proto_omci = -1;
 
 static int hf_omci_trans_corr = -1;
@@ -211,6 +253,20 @@ static const omci_me_entry_t omci_me_table[] = {
     { 279, omci_me_protectiondata_attributes }, /* Protection data */
     { 297, omci_me_portmappingpackageg_attributes }, /* Port mapping package-G */
     { 298, omci_me_dot1ratelimiter_attributes }, /* Dot1 rate limiter */
+    { 24, omci_me_ethernetpmhistorydata_attributes }, /* Ethernet PM History Data */
+    { 51, omci_me_macbridgepmhistorydata_attributes }, /* MAC Bridge PM History Data */
+    { 52, omci_me_macbridgeportpmhistorydata_attributes }, /* MAC Bridge Port PM History Data */
+    { 89, omci_me_ethernetpmhistorydata2_attributes }, /* Ethernet PM History Data 2 */
+    { 255, omci_me_ethernetpmhistorydata4_attributes }, /* Ethernet PM History Data 4 */
+    { 275, omci_me_galtdmpmhistorydata_attributes }, /* GAL TDM PM History Data */
+    { 276, omci_me_galethernetpmhistorydata_attributes }, /* GAL Ethernet PM History Data */
+    { 296, omci_me_ethernetpmhistorydata3_attributes }, /* Ethernet PM History Data 3 */
+    { 311, omci_me_multicastsubscribermonitor_attributes }, /* Multicast Subscriber Monitor */
+    { 312, omci_me_fecpmhistorydata_attributes }, /* FEC PM History Data */
+    { 321, omci_me_ethernetframepmhistorydatads_attributes }, /* Ethernet Frame PM History Data DS */
+    { 322, omci_me_ethernetframepmhistorydataus_attributes }, /* Ethernet Frame PM History Data US */
+    { 425, omci_me_ethernetframeextendedpm64bit_attributes }, /* Ethernet frame extended PM 64 bit */
+    { 453, omci_me_enhancedfecpmhistorydata_attributes }, /* Enhanced FEC PM History Data */
     { 263, omci_me_anig_attributes }, /* ANI-G */
     { 0, NULL }
 };
@@ -516,6 +572,20 @@ proto_register_omci(void)
     omci_me_protectiondata_register(proto_omci);
     omci_me_portmappingpackageg_register(proto_omci);
     omci_me_dot1ratelimiter_register(proto_omci);
+    omci_me_ethernetpmhistorydata_register(proto_omci);
+    omci_me_macbridgepmhistorydata_register(proto_omci);
+    omci_me_macbridgeportpmhistorydata_register(proto_omci);
+    omci_me_ethernetpmhistorydata2_register(proto_omci);
+    omci_me_ethernetpmhistorydata3_register(proto_omci);
+    omci_me_ethernetpmhistorydata4_register(proto_omci);
+    omci_me_ethernetframepmhistorydatads_register(proto_omci);
+    omci_me_ethernetframepmhistorydataus_register(proto_omci);
+    omci_me_ethernetframeextendedpm64bit_register(proto_omci);
+    omci_me_galtdmpmhistorydata_register(proto_omci);
+    omci_me_galethernetpmhistorydata_register(proto_omci);
+    omci_me_fecpmhistorydata_register(proto_omci);
+    omci_me_enhancedfecpmhistorydata_register(proto_omci);
+    omci_me_multicastsubscribermonitor_register(proto_omci);
     register_dissector("omci", dissect_omci, proto_omci);
 }
 
