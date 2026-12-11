@@ -80,10 +80,7 @@ fmt_anig_threshold_dbm(proto_tree *tree, tvbuff_t *tvb, packet_info *pinfo _U_,
  * (not unsigned like 11/12) against real traffic: 711GE.pcap frame 455 sets
  * Lower=0xE0, Upper=0x14 together - unsigned gives Lower=112.0 > Upper=10.0
  * (nonsensical for a lower/upper pair), signed gives Lower=-16.0 < Upper=10.0
- * (consistent). omci_tools/internal/omci/me.go decodes these with
- * BytesToSignedInt(), which only accepts 2-byte input and silently returns 0
- * for these 1-byte attributes - always reporting 0.0 dBm regardless of the
- * real byte, which this avoids. */
+ * (consistent). */
 static proto_item *
 fmt_anig_power_threshold_dbm(proto_tree *tree, tvbuff_t *tvb, packet_info *pinfo _U_,
                               guint32 offset, guint16 length, int hf_attr)

@@ -2,8 +2,7 @@
  * Per-attribute dissection for the ONT Remote Debug
  * Managed Entity (class 158).
  *
- * No dedicated Dissect function exists in the Go source of truth for this
- * class, so attributes are plain, matching Go's generic fallback.
+ * All attributes are plain, with no special formatting needed.
  */
 
 #include "omci-me.h"

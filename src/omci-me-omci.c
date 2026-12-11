@@ -2,14 +2,12 @@
  * Per-attribute dissection for the OMCI Managed Entity (class 287).
  *
  * Both attributes are variable-length lists (ME class IDs resp. message
- * type codes) retrieved only via Get Next; the Go source of truth itself
- * only dissects attribute 1, and does so by reading the whole remaining
- * packet rather than respecting a fixed per-attribute length. That framing
- * (chunked Get Next accumulation) is outside what this plugin's generic
- * mask-driven, fixed-length attribute walker supports - same class of gap
- * as Create's implicit attribute ordering. What the walker *can* show,
- * and what is shown here, is the first 2-byte entry of whichever chunk a
- * given response frame carries.
+ * type codes) retrieved only via Get Next, accumulated across multiple
+ * chunked response frames. That framing is outside what this plugin's
+ * generic mask-driven, fixed-length attribute walker supports - same class
+ * of gap as Create's implicit attribute ordering. What the walker *can*
+ * show, and what is shown here, is the first 2-byte entry of whichever
+ * chunk a given response frame carries.
  */
 
 #include "omci-me.h"
