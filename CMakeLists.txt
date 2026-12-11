@@ -70,6 +70,28 @@ add_library(omci MODULE
     src/omci-me-dot1xpmhistorydata.c
     src/omci-me-dot1agmep.c
     src/omci-me-filetransfercontroller.c
+    src/omci-me-pptpethernetuni.c
+    src/omci-me-macbridgeserviceprofile.c
+    src/omci-me-macbridgeportconfigdata.c
+    src/omci-me-vlantaggingfilterdata.c
+    src/omci-me-8021pmapperserviceprofile.c
+    src/omci-me-onupowershedding.c
+    src/omci-me-evtocd.c
+    src/omci-me-onug.c
+    src/omci-me-onu2g.c
+    src/omci-me-tcont.c
+    src/omci-me-unig.c
+    src/omci-me-gemiwtp.c
+    src/omci-me-gemportnetworkctp.c
+    src/omci-me-galethernetprofile.c
+    src/omci-me-priorityqueueg.c
+    src/omci-me-trafficschedulerg.c
+    src/omci-me-trafficdescriptor.c
+    src/omci-me-multicastgemiwtp.c
+    src/omci-me-multicastoperprofile.c
+    src/omci-me-multicastsubscriberconfiginfo.c
+    src/omci-me-ethernetframeextendedpm.c
+    src/omci-me-gemportnetworkctppmhistorydata.c
 )
 
 target_include_directories(omci PRIVATE ${WIRESHARK_INCLUDE_DIRS})

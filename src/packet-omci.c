@@ -199,6 +199,72 @@ const omci_attribute_t *omci_me_dot1agmep_attributes(void);
 void omci_me_filetransfercontroller_register(int proto_omci);
 const omci_attribute_t *omci_me_filetransfercontroller_attributes(void);
 
+void omci_me_pptpethernetuni_register(int proto_omci);
+const omci_attribute_t *omci_me_pptpethernetuni_attributes(void);
+
+void omci_me_macbridgeserviceprofile_register(int proto_omci);
+const omci_attribute_t *omci_me_macbridgeserviceprofile_attributes(void);
+
+void omci_me_macbridgeportconfigdata_register(int proto_omci);
+const omci_attribute_t *omci_me_macbridgeportconfigdata_attributes(void);
+
+void omci_me_vlantaggingfilterdata_register(int proto_omci);
+const omci_attribute_t *omci_me_vlantaggingfilterdata_attributes(void);
+
+void omci_me_8021pmapperserviceprofile_register(int proto_omci);
+const omci_attribute_t *omci_me_8021pmapperserviceprofile_attributes(void);
+
+void omci_me_onupowershedding_register(int proto_omci);
+const omci_attribute_t *omci_me_onupowershedding_attributes(void);
+
+void omci_me_evtocd_register(int proto_omci);
+const omci_attribute_t *omci_me_evtocd_attributes(void);
+
+void omci_me_onug_register(int proto_omci);
+const omci_attribute_t *omci_me_onug_attributes(void);
+
+void omci_me_onu2g_register(int proto_omci);
+const omci_attribute_t *omci_me_onu2g_attributes(void);
+
+void omci_me_tcont_register(int proto_omci);
+const omci_attribute_t *omci_me_tcont_attributes(void);
+
+void omci_me_unig_register(int proto_omci);
+const omci_attribute_t *omci_me_unig_attributes(void);
+
+void omci_me_gemiwtp_register(int proto_omci);
+const omci_attribute_t *omci_me_gemiwtp_attributes(void);
+
+void omci_me_gemportnetworkctp_register(int proto_omci);
+const omci_attribute_t *omci_me_gemportnetworkctp_attributes(void);
+
+void omci_me_galethernetprofile_register(int proto_omci);
+const omci_attribute_t *omci_me_galethernetprofile_attributes(void);
+
+void omci_me_priorityqueueg_register(int proto_omci);
+const omci_attribute_t *omci_me_priorityqueueg_attributes(void);
+
+void omci_me_trafficschedulerg_register(int proto_omci);
+const omci_attribute_t *omci_me_trafficschedulerg_attributes(void);
+
+void omci_me_trafficdescriptor_register(int proto_omci);
+const omci_attribute_t *omci_me_trafficdescriptor_attributes(void);
+
+void omci_me_multicastgemiwtp_register(int proto_omci);
+const omci_attribute_t *omci_me_multicastgemiwtp_attributes(void);
+
+void omci_me_multicastoperprofile_register(int proto_omci);
+const omci_attribute_t *omci_me_multicastoperprofile_attributes(void);
+
+void omci_me_multicastsubscriberconfiginfo_register(int proto_omci);
+const omci_attribute_t *omci_me_multicastsubscriberconfiginfo_attributes(void);
+
+void omci_me_ethernetframeextendedpm_register(int proto_omci);
+const omci_attribute_t *omci_me_ethernetframeextendedpm_attributes(void);
+
+void omci_me_gemportnetworkctppmhistorydata_register(int proto_omci);
+const omci_attribute_t *omci_me_gemportnetworkctppmhistorydata_attributes(void);
+
 static int proto_omci = -1;
 
 static int hf_omci_trans_corr = -1;
@@ -380,6 +446,28 @@ static const omci_me_entry_t omci_me_table[] = {
     { 292, omci_me_dot1xpmhistorydata_attributes }, /* Dot1X performance monitoring history data */
     { 302, omci_me_dot1agmep_attributes }, /* Dot1ag MEP */
     { 318, omci_me_filetransfercontroller_attributes }, /* File transfer controller */
+    { 11, omci_me_pptpethernetuni_attributes }, /* PPTP Ethernet UNI */
+    { 45, omci_me_macbridgeserviceprofile_attributes }, /* MAC Bridge Service Profile */
+    { 47, omci_me_macbridgeportconfigdata_attributes }, /* MAC bridge port configuration data */
+    { 84, omci_me_vlantaggingfilterdata_attributes }, /* VLAN tagging filter data */
+    { 130, omci_me_8021pmapperserviceprofile_attributes }, /* 802.1P Mapper Service Profile */
+    { 133, omci_me_onupowershedding_attributes }, /* ONU Power Shedding */
+    { 171, omci_me_evtocd_attributes }, /* Extended VLAN tagging operation configuration data */
+    { 256, omci_me_onug_attributes }, /* ONU-G */
+    { 257, omci_me_onu2g_attributes }, /* ONU2-G */
+    { 262, omci_me_tcont_attributes }, /* T-CONT */
+    { 264, omci_me_unig_attributes }, /* UNI-G */
+    { 266, omci_me_gemiwtp_attributes }, /* GEM interworking Termination Point */
+    { 268, omci_me_gemportnetworkctp_attributes }, /* GEM Port Network CTP */
+    { 272, omci_me_galethernetprofile_attributes }, /* GAL Ethernet profile */
+    { 277, omci_me_priorityqueueg_attributes }, /* Priority queue-G */
+    { 278, omci_me_trafficschedulerg_attributes }, /* Traffic Scheduler-G */
+    { 280, omci_me_trafficdescriptor_attributes }, /* Traffic Descriptor */
+    { 281, omci_me_multicastgemiwtp_attributes }, /* Multicast GEM interworking termination point */
+    { 309, omci_me_multicastoperprofile_attributes }, /* Multicast operations profile */
+    { 310, omci_me_multicastsubscriberconfiginfo_attributes }, /* Multicast subscriber config info */
+    { 334, omci_me_ethernetframeextendedpm_attributes }, /* Ethernet frame extended PM */
+    { 341, omci_me_gemportnetworkctppmhistorydata_attributes }, /* GEM port network CTP PM history data */
     { 0, NULL }
 };
 
@@ -726,6 +814,28 @@ proto_register_omci(void)
     omci_me_dot1xpmhistorydata_register(proto_omci);
     omci_me_dot1agmep_register(proto_omci);
     omci_me_filetransfercontroller_register(proto_omci);
+    omci_me_pptpethernetuni_register(proto_omci);
+    omci_me_macbridgeserviceprofile_register(proto_omci);
+    omci_me_macbridgeportconfigdata_register(proto_omci);
+    omci_me_vlantaggingfilterdata_register(proto_omci);
+    omci_me_8021pmapperserviceprofile_register(proto_omci);
+    omci_me_onupowershedding_register(proto_omci);
+    omci_me_evtocd_register(proto_omci);
+    omci_me_onug_register(proto_omci);
+    omci_me_onu2g_register(proto_omci);
+    omci_me_tcont_register(proto_omci);
+    omci_me_unig_register(proto_omci);
+    omci_me_gemiwtp_register(proto_omci);
+    omci_me_gemportnetworkctp_register(proto_omci);
+    omci_me_galethernetprofile_register(proto_omci);
+    omci_me_priorityqueueg_register(proto_omci);
+    omci_me_trafficschedulerg_register(proto_omci);
+    omci_me_trafficdescriptor_register(proto_omci);
+    omci_me_multicastgemiwtp_register(proto_omci);
+    omci_me_multicastoperprofile_register(proto_omci);
+    omci_me_multicastsubscriberconfiginfo_register(proto_omci);
+    omci_me_ethernetframeextendedpm_register(proto_omci);
+    omci_me_gemportnetworkctppmhistorydata_register(proto_omci);
     register_dissector("omci", dissect_omci, proto_omci);
 }
 
