@@ -8,6 +8,8 @@
 
 void omci_me_multicastgemiwtp_register(int proto_omci);
 const omci_attribute_t *omci_me_multicastgemiwtp_attributes(void);
+guint omci_me_multicastgemiwtp_resolve_pointer(const guint32 raw_attrs[16],
+                                                omci_pointer_t out[OMCI_MAX_POINTERS_PER_ME]);
 
 static int hf_multicastgemiwtp_gem_port_network_ctp_connectivity_pointer = -1;
 static int hf_multicastgemiwtp_interworking_option = -1;
@@ -146,4 +148,44 @@ omci_me_multicastgemiwtp_register(int proto_omci)
     };
 
     proto_register_field_array(proto_omci, hf, array_length(hf));
+}
+
+/* Attribute 1 (GEM Port Network CTP connectivity pointer) -> GEM Port
+ * Network CTP (268); attribute 3, when nonzero (G.988 notes it is
+ * normally unused, kept only for backward compatibility) -> MAC Bridge
+ * Service Profile (45); attribute 7 (GAL profile pointer) -> GAL Ethernet
+ * Profile (272). Mirrors
+ * omci_tools/internal/omci/me.go's DissectMulticastGemIWTP. */
+guint
+omci_me_multicastgemiwtp_resolve_pointer(const guint32 raw_attrs[16],
+                                          omci_pointer_t out[OMCI_MAX_POINTERS_PER_ME])
+{
+    guint n = 0;
+
+    if (raw_attrs[0] != OMCI_RAW_UNSET && n < OMCI_MAX_POINTERS_PER_ME) {
+        out[n].target_me_class = 268;
+        out[n].target_instance = (guint16) raw_attrs[0];
+        out[n].explicit_pointer = TRUE;
+        out[n].direction = OMCI_PTR_DIR_NONE;
+        out[n].source_attr = 1;
+        n++;
+    }
+    if (raw_attrs[2] != OMCI_RAW_UNSET && raw_attrs[2] != 0 && n < OMCI_MAX_POINTERS_PER_ME) {
+        out[n].target_me_class = 45;
+        out[n].target_instance = (guint16) raw_attrs[2];
+        out[n].explicit_pointer = TRUE;
+        out[n].direction = OMCI_PTR_DIR_NONE;
+        out[n].source_attr = 3;
+        n++;
+    }
+    if (raw_attrs[6] != OMCI_RAW_UNSET && n < OMCI_MAX_POINTERS_PER_ME) {
+        out[n].target_me_class = 272;
+        out[n].target_instance = (guint16) raw_attrs[6];
+        out[n].explicit_pointer = TRUE;
+        out[n].direction = OMCI_PTR_DIR_NONE;
+        out[n].source_attr = 7;
+        n++;
+    }
+
+    return n;
 }

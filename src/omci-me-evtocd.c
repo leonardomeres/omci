@@ -7,6 +7,8 @@
 
 void omci_me_evtocd_register(int proto_omci);
 const omci_attribute_t *omci_me_evtocd_attributes(void);
+guint omci_me_evtocd_resolve_pointer(const guint32 raw_attrs[16],
+                                     omci_pointer_t out[OMCI_MAX_POINTERS_PER_ME]);
 
 static int hf_evtocd_association_type = -1;
 static int hf_evtocd_received_frame_vlan_tagging_operation_table_max_size = -1;
@@ -309,4 +311,48 @@ omci_me_evtocd_register(int proto_omci)
 
     proto_register_field_array(proto_omci, hf, array_length(hf));
     proto_register_subtree_array(ett, array_length(ett));
+}
+
+/* Attribute 7 (Associated ME pointer) targets whichever class attribute 1
+ * (Association type) names. 134 is retargeted to IPv6 Host Config Data
+ * (347) centrally, in omci-relationship.c, when that applies. Mirrors
+ * omci_tools/internal/omci/me.go's DissectEVTOCD. */
+guint
+omci_me_evtocd_resolve_pointer(const guint32 raw_attrs[16], omci_pointer_t out[OMCI_MAX_POINTERS_PER_ME])
+{
+    static const struct {
+        guint8 assoc_type;
+        guint16 me_class;
+    } assoc_type_map[] = {
+        { 0, 47  }, /* MAC Bridge Port Config Data */
+        { 1, 130 }, /* 802.1p Mapper Service Profile */
+        { 2, 11  }, /* PPTP Ethernet UNI */
+        { 3, 134 }, /* IP host config data */
+        { 4, 98  },
+        { 5, 266 }, /* GEM IW TP */
+        { 6, 281 }, /* Multicast GEM IW TP */
+        { 7, 162 },
+        { 9, 286 },
+        { 10, 329 }, /* VEIP */
+        { 11, 333 },
+        { 12, 418 },
+    };
+    guint8 assoc_type;
+    guint i;
+
+    if (raw_attrs[0] == OMCI_RAW_UNSET || raw_attrs[6] == OMCI_RAW_UNSET)
+        return 0;
+
+    assoc_type = (guint8) raw_attrs[0];
+    for (i = 0; i < G_N_ELEMENTS(assoc_type_map); i++) {
+        if (assoc_type_map[i].assoc_type == assoc_type) {
+            out[0].target_me_class = assoc_type_map[i].me_class;
+            out[0].target_instance = (guint16) raw_attrs[6];
+            out[0].explicit_pointer = TRUE;
+            out[0].direction = OMCI_PTR_DIR_NONE;
+            out[0].source_attr = 7;
+            return 1;
+        }
+    }
+    return 0;
 }

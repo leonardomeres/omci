@@ -9,6 +9,9 @@ add_library(omci MODULE
     src/packet-omci.c
     src/packet-omci-tibit.c
     src/packet-omci-brcm.c
+    src/omci-relationship.c
+    src/omci-svg.c
+    src/omci-menu.c
     src/omci-me-anig.c
     src/omci-me-cardholder.c
     src/omci-me-ontdata.c

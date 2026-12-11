@@ -28,4 +28,61 @@ typedef struct {
                                        * so existing tables need no change to add this. */
 } omci_attribute_t;
 
+/* Pointer/relationship support, used by the OMCI relationship diagram
+ * feature (see omci-relationship.c). A handful of MEs carry attributes
+ * that are themselves a reference to another ME instance (an "ME
+ * pointer", in G.988's own terms); omci_pointer_resolver_t lets a ME file
+ * declare which of its attributes are pointers and to what, mirroring the
+ * per-attribute logic every G.988 ME clause already documents.
+ *
+ * OMCI_RAW_UNSET marks an attribute that either wasn't present in the
+ * message being processed, or is wider than 4 bytes (never the case for a
+ * pointer attribute, which G.988 always defines as a 2-byte ME instance
+ * number). */
+#define OMCI_RAW_UNSET           0xFFFFFFFFU
+#define OMCI_MAX_POINTERS_PER_ME 6
+
+typedef enum {
+    OMCI_PTR_DIR_NONE = 0,
+    OMCI_PTR_DIR_UP
+} omci_pointer_direction_t;
+
+typedef struct {
+    guint16 target_me_class;
+    guint16 target_instance;
+    gboolean explicit_pointer;    /* FALSE = implicit */
+    omci_pointer_direction_t direction;
+    /* 1-based attribute number this pointer's value came from. Lets the
+     * relationship store (omci-relationship.c) merge pointers from
+     * different messages per attribute instead of replacing an
+     * instance's whole pointer list every time any message resolves at
+     * least one pointer - otherwise a later message that only touches
+     * some OTHER attribute (e.g. a Set on an unrelated traffic
+     * descriptor pointer) would wipe out a perfectly valid pointer an
+     * earlier Create already resolved for this one. */
+    guint8 source_attr;
+} omci_pointer_t;
+
+/* `raw_attrs` holds every attribute value already captured for one ME
+ * instance from a single Create/Set/MIB-Upload-Next message: a 16-entry
+ * array indexed attr_num - 1, OMCI_RAW_UNSET where that attribute wasn't
+ * present. Returns how many entries of `out` (capacity
+ * OMCI_MAX_POINTERS_PER_ME) were filled in. */
+typedef guint (*omci_pointer_resolver_t)(const guint32 raw_attrs[16],
+                                          omci_pointer_t out[OMCI_MAX_POINTERS_PER_ME]);
+
+/* G.988 universally uses a pointer value of 0 or 0xFFFF to mean "no
+ * instance configured" (omci_tools checks the same two values before
+ * drawing an edge, e.g. RelationshipDiagram_BuildPointers). A resolver
+ * should never turn one of these into a pointer to class X instance 0:
+ * besides being meaningless, a later message that only re-reports a
+ * still-unconfigured pointer like this must not look like new
+ * information that overwrites a previously resolved real pointer (see
+ * merge_pointers() in omci-relationship.c). */
+static inline gboolean
+omci_pointer_is_null(guint32 raw_value)
+{
+    return raw_value == 0 || raw_value == 0xFFFF;
+}
+
 #endif /* OMCI_ME_H */

@@ -7,6 +7,8 @@
 
 void omci_me_8021pmapperserviceprofile_register(int proto_omci);
 const omci_attribute_t *omci_me_8021pmapperserviceprofile_attributes(void);
+guint omci_me_8021pmapperserviceprofile_resolve_pointer(const guint32 raw_attrs[16],
+                                                         omci_pointer_t out[OMCI_MAX_POINTERS_PER_ME]);
 
 static int hf_8021pmapperserviceprofile_tp_pointer = -1;
 static int hf_8021pmapperserviceprofile_iwtp_pointer_p0 = -1;
@@ -183,4 +185,51 @@ omci_me_8021pmapperserviceprofile_register(int proto_omci)
     };
 
     proto_register_field_array(proto_omci, hf, array_length(hf));
+}
+
+/* Attribute 1 (TP pointer) is the actual pointer; its target class is
+ * named by attribute 13 (TP type). Attribute 1 values 0 and 0xFFFF both
+ * mean "bridging mapping" - no pointer. 134 is retargeted to IPv6 Host
+ * Config Data (347) centrally, in omci-relationship.c, when that applies.
+ * Mirrors omci_tools/internal/omci/me.go's Dissect8021PMapperServiceProfile. */
+guint
+omci_me_8021pmapperserviceprofile_resolve_pointer(const guint32 raw_attrs[16],
+                                                    omci_pointer_t out[OMCI_MAX_POINTERS_PER_ME])
+{
+    static const struct {
+        guint8 tp_type;
+        guint16 me_class;
+    } tp_type_map[] = {
+        { 1, 11  }, /* PPTP Ethernet UNI */
+        { 2, 134 }, /* IP host config data */
+        { 3, 286 },
+        { 4, 98  },
+        { 6, 162 },
+        { 7, 329 }, /* VEIP */
+        { 8, 14  },
+        { 9, 418 },
+    };
+    guint16 tp_pointer;
+    guint8 tp_type;
+    guint i;
+
+    if (raw_attrs[0] == OMCI_RAW_UNSET || raw_attrs[12] == OMCI_RAW_UNSET)
+        return 0;
+
+    tp_pointer = (guint16) raw_attrs[0];
+    if (omci_pointer_is_null(tp_pointer))
+        return 0;
+
+    tp_type = (guint8) raw_attrs[12];
+    for (i = 0; i < G_N_ELEMENTS(tp_type_map); i++) {
+        if (tp_type_map[i].tp_type == tp_type) {
+            out[0].target_me_class = tp_type_map[i].me_class;
+            out[0].target_instance = tp_pointer;
+            out[0].explicit_pointer = TRUE;
+            out[0].direction = OMCI_PTR_DIR_NONE;
+            out[0].source_attr = 1;
+            return 1;
+        }
+    }
+    return 0;
 }

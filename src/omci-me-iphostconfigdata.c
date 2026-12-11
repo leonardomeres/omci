@@ -7,6 +7,8 @@
 
 void omci_me_iphostconfigdata_register(int proto_omci);
 const omci_attribute_t *omci_me_iphostconfigdata_attributes(void);
+guint omci_me_iphostconfigdata_resolve_pointer(const guint32 raw_attrs[16],
+                                                omci_pointer_t out[OMCI_MAX_POINTERS_PER_ME]);
 
 static int hf_iphostconfigdata_ip_options = -1;
 static int hf_iphostconfigdata_mac_address = -1;
@@ -128,4 +130,22 @@ omci_me_iphostconfigdata_register(int proto_omci)
     };
 
     proto_register_field_array(proto_omci, hf, array_length(hf));
+}
+
+/* Attribute 16 (Relay agent options, a pointer despite the name) -> Large
+ * String (157). Mirrors
+ * omci_tools/internal/omci/me.go's DissectIpHostConfigData. */
+guint
+omci_me_iphostconfigdata_resolve_pointer(const guint32 raw_attrs[16],
+                                          omci_pointer_t out[OMCI_MAX_POINTERS_PER_ME])
+{
+    if (raw_attrs[15] == OMCI_RAW_UNSET)
+        return 0;
+
+    out[0].target_me_class = 157;
+    out[0].target_instance = (guint16) raw_attrs[15];
+    out[0].explicit_pointer = TRUE;
+    out[0].direction = OMCI_PTR_DIR_NONE;
+    out[0].source_attr = 16;
+    return 1;
 }

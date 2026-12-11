@@ -7,6 +7,8 @@
 
 void omci_me_gemportnetworkctp_register(int proto_omci);
 const omci_attribute_t *omci_me_gemportnetworkctp_attributes(void);
+guint omci_me_gemportnetworkctp_resolve_pointer(const guint32 raw_attrs[16],
+                                                 omci_pointer_t out[OMCI_MAX_POINTERS_PER_ME]);
 
 static int hf_gemportnetworkctp_port_id_value = -1;
 static int hf_gemportnetworkctp_tcont_pointer = -1;
@@ -106,4 +108,61 @@ omci_me_gemportnetworkctp_register(int proto_omci)
     };
 
     proto_register_field_array(proto_omci, hf, array_length(hf));
+}
+
+/* Attribute 2 (TCONT pointer) -> T-CONT (262); attribute 4 (Traffic
+ * management pointer upstream), when nonzero -> Priority Queue-G (277);
+ * attribute 5 (Traffic descriptor profile pointer) -> Traffic Descriptor
+ * (280); attribute 7 (Priority queue pointer downstream), unless the null
+ * sentinel 0xFFFF -> Priority Queue-G (277); attribute 9 (Traffic
+ * descriptor profile pointer downstream) -> Traffic Descriptor (280).
+ * Mirrors omci_tools/internal/omci/me.go's DissectGemPortNetworkCtp. */
+guint
+omci_me_gemportnetworkctp_resolve_pointer(const guint32 raw_attrs[16],
+                                           omci_pointer_t out[OMCI_MAX_POINTERS_PER_ME])
+{
+    guint n = 0;
+
+    if (raw_attrs[1] != OMCI_RAW_UNSET && n < OMCI_MAX_POINTERS_PER_ME) {
+        out[n].target_me_class = 262;
+        out[n].target_instance = (guint16) raw_attrs[1];
+        out[n].explicit_pointer = TRUE;
+        out[n].direction = OMCI_PTR_DIR_NONE;
+        out[n].source_attr = 2;
+        n++;
+    }
+    if (raw_attrs[3] != OMCI_RAW_UNSET && raw_attrs[3] != 0 && n < OMCI_MAX_POINTERS_PER_ME) {
+        out[n].target_me_class = 277;
+        out[n].target_instance = (guint16) raw_attrs[3];
+        out[n].explicit_pointer = TRUE;
+        out[n].direction = OMCI_PTR_DIR_NONE;
+        out[n].source_attr = 4;
+        n++;
+    }
+    if (raw_attrs[4] != OMCI_RAW_UNSET && n < OMCI_MAX_POINTERS_PER_ME) {
+        out[n].target_me_class = 280;
+        out[n].target_instance = (guint16) raw_attrs[4];
+        out[n].explicit_pointer = TRUE;
+        out[n].direction = OMCI_PTR_DIR_NONE;
+        out[n].source_attr = 5;
+        n++;
+    }
+    if (raw_attrs[6] != OMCI_RAW_UNSET && raw_attrs[6] != 0xFFFF && n < OMCI_MAX_POINTERS_PER_ME) {
+        out[n].target_me_class = 277;
+        out[n].target_instance = (guint16) raw_attrs[6];
+        out[n].explicit_pointer = TRUE;
+        out[n].direction = OMCI_PTR_DIR_NONE;
+        out[n].source_attr = 7;
+        n++;
+    }
+    if (raw_attrs[8] != OMCI_RAW_UNSET && n < OMCI_MAX_POINTERS_PER_ME) {
+        out[n].target_me_class = 280;
+        out[n].target_instance = (guint16) raw_attrs[8];
+        out[n].explicit_pointer = TRUE;
+        out[n].direction = OMCI_PTR_DIR_NONE;
+        out[n].source_attr = 9;
+        n++;
+    }
+
+    return n;
 }
