@@ -77,7 +77,6 @@ cp build/omci.so ~/.local/lib/wireshark/plugins/$(pkg-config --modversion wiresh
 sudo cmake --install build
 ```
 
-If this system already has the Lua `omci`/`omci_brcm` dissectors enabled
-(e.g. from `~/Documents/GitHub/omci-wireshark-dissector`), remove or disable
-them first — both register the same protocol short name (`omci`) and
+If this system already has the Lua `omci` dissector enabled remove or disable
+it first — it register the same protocol short name (`omci`) and
 Wireshark will only use one.
