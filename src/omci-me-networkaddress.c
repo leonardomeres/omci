@@ -40,8 +40,8 @@ fmt_networkaddress_address_pointer(proto_tree *tree, tvbuff_t *tvb, packet_info 
 }
 
 static const omci_attribute_t networkaddress_attrs[16] = {
-    { &hf_networkaddress_security_pointer, 2, fmt_networkaddress_security_pointer },
-    { &hf_networkaddress_address_pointer,  2, fmt_networkaddress_address_pointer },
+    { &hf_networkaddress_security_pointer, 2, fmt_networkaddress_security_pointer, TRUE },
+    { &hf_networkaddress_address_pointer,  2, fmt_networkaddress_address_pointer, TRUE },
 };
 
 const omci_attribute_t *

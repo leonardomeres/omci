@@ -27,10 +27,10 @@ fmt_tcpudpconfigdata_protocol(proto_tree *tree, tvbuff_t *tvb, packet_info *pinf
 }
 
 static const omci_attribute_t tcpudpconfigdata_attrs[16] = {
-    { &hf_tcpudpconfigdata_port_id,          2, NULL },
-    { &hf_tcpudpconfigdata_protocol,         1, fmt_tcpudpconfigdata_protocol },
-    { &hf_tcpudpconfigdata_tos_diffserv_field, 1, NULL },
-    { &hf_tcpudpconfigdata_ip_host_pointer,  2, NULL },
+    { &hf_tcpudpconfigdata_port_id,          2, NULL, TRUE },
+    { &hf_tcpudpconfigdata_protocol,         1, fmt_tcpudpconfigdata_protocol, TRUE },
+    { &hf_tcpudpconfigdata_tos_diffserv_field, 1, NULL, TRUE },
+    { &hf_tcpudpconfigdata_ip_host_pointer,  2, NULL, TRUE },
 };
 
 const omci_attribute_t *

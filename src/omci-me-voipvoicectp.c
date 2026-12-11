@@ -24,10 +24,10 @@ static const value_string voipvoicectp_signalling_code[] = {
 };
 
 static const omci_attribute_t voipvoicectp_attrs[16] = {
-    { &hf_voipvoicectp_user_protocol_pointer,     2, NULL },
-    { &hf_voipvoicectp_pptp_pointer,              2, NULL },
-    { &hf_voipvoicectp_voip_media_profile_pointer, 2, NULL },
-    { &hf_voipvoicectp_signalling_code,           1, NULL },
+    { &hf_voipvoicectp_user_protocol_pointer,     2, NULL, TRUE },
+    { &hf_voipvoicectp_pptp_pointer,              2, NULL, TRUE },
+    { &hf_voipvoicectp_voip_media_profile_pointer, 2, NULL, TRUE },
+    { &hf_voipvoicectp_signalling_code,           1, NULL, TRUE },
 };
 
 const omci_attribute_t *

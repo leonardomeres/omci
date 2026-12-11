@@ -38,11 +38,11 @@ fmt_dot1ratelimiter_rate_pointer(proto_tree *tree, tvbuff_t *tvb, packet_info *p
 }
 
 static const omci_attribute_t dot1ratelimiter_attrs[16] = {
-    { &hf_dot1ratelimiter_parent_me_pointer,                       2, NULL },
-    { &hf_dot1ratelimiter_tp_type,                                 1, NULL },
-    { &hf_dot1ratelimiter_upstream_unicast_flood_rate_pointer,     2, fmt_dot1ratelimiter_rate_pointer },
-    { &hf_dot1ratelimiter_upstream_broadcast_rate_pointer,         2, fmt_dot1ratelimiter_rate_pointer },
-    { &hf_dot1ratelimiter_upstream_multicast_payload_rate_pointer, 2, fmt_dot1ratelimiter_rate_pointer },
+    { &hf_dot1ratelimiter_parent_me_pointer,                       2, NULL, TRUE },
+    { &hf_dot1ratelimiter_tp_type,                                 1, NULL, TRUE },
+    { &hf_dot1ratelimiter_upstream_unicast_flood_rate_pointer,     2, fmt_dot1ratelimiter_rate_pointer, TRUE },
+    { &hf_dot1ratelimiter_upstream_broadcast_rate_pointer,         2, fmt_dot1ratelimiter_rate_pointer, TRUE },
+    { &hf_dot1ratelimiter_upstream_multicast_payload_rate_pointer, 2, fmt_dot1ratelimiter_rate_pointer, TRUE },
 };
 
 const omci_attribute_t *

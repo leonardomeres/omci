@@ -27,7 +27,7 @@ static int hf_ethernetframepmhistorydatads_packets_1024_to_1518_octets = -1;
 
 static const omci_attribute_t ethernetframepmhistorydatads_attrs[16] = {
     { &hf_ethernetframepmhistorydatads_interval_end_time,           1, NULL },
-    { &hf_ethernetframepmhistorydatads_threshold_data_id,           2, NULL },
+    { &hf_ethernetframepmhistorydatads_threshold_data_id,           2, NULL, TRUE },
     { &hf_ethernetframepmhistorydatads_drop_events,                 4, NULL },
     { &hf_ethernetframepmhistorydatads_octets,                      4, NULL },
     { &hf_ethernetframepmhistorydatads_packets,                     4, NULL },

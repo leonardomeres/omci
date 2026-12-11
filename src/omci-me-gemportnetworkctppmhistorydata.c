@@ -18,7 +18,7 @@ static int hf_gemportnetworkctppmhistorydata_encryption_key_errors = -1;
 
 static const omci_attribute_t gemportnetworkctppmhistorydata_attrs[16] = {
     { &hf_gemportnetworkctppmhistorydata_interval_end_time,       1, NULL },
-    { &hf_gemportnetworkctppmhistorydata_threshold_data_12_id,    2, NULL },
+    { &hf_gemportnetworkctppmhistorydata_threshold_data_12_id,    2, NULL, TRUE },
     { &hf_gemportnetworkctppmhistorydata_transmitted_gem_frames,  4, NULL },
     { &hf_gemportnetworkctppmhistorydata_received_gem_frames,     4, NULL },
     { &hf_gemportnetworkctppmhistorydata_received_payload_bytes,  8, NULL },

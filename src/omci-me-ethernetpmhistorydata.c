@@ -27,7 +27,7 @@ static int hf_ethernetpmhistorydata_internal_mac_receive_error_counter = -1;
 
 static const omci_attribute_t ethernetpmhistorydata_attrs[16] = {
     { &hf_ethernetpmhistorydata_interval_end_time,                  1, NULL },
-    { &hf_ethernetpmhistorydata_threshold_data_id,                  2, NULL },
+    { &hf_ethernetpmhistorydata_threshold_data_id,                  2, NULL, TRUE },
     { &hf_ethernetpmhistorydata_fcs_errors,                         4, NULL },
     { &hf_ethernetpmhistorydata_excessive_collision_counter,        4, NULL },
     { &hf_ethernetpmhistorydata_late_collision_counter,             4, NULL },

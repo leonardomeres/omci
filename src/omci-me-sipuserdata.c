@@ -79,16 +79,16 @@ fmt_sipuserdata_roh_timer(proto_tree *tree, tvbuff_t *tvb, packet_info *pinfo _U
 }
 
 static const omci_attribute_t sipuserdata_attrs[16] = {
-    { &hf_sipuserdata_sip_agent_pointer,                         2, NULL },
-    { &hf_sipuserdata_user_part_aor,                             2, fmt_sipuserdata_user_part_aor },
+    { &hf_sipuserdata_sip_agent_pointer,                         2, NULL, TRUE },
+    { &hf_sipuserdata_user_part_aor,                             2, fmt_sipuserdata_user_part_aor, TRUE },
     { &hf_sipuserdata_sip_display_name,                         25, NULL },
-    { &hf_sipuserdata_username_and_password,                     2, NULL },
-    { &hf_sipuserdata_voicemail_server_sip_uri,                  2, NULL },
-    { &hf_sipuserdata_voicemail_subscription_expiration_time,    4, fmt_sipuserdata_voicemail_subscription_expiration_time },
-    { &hf_sipuserdata_network_dial_plan_pointer,                 2, NULL },
-    { &hf_sipuserdata_application_services_profile_pointer,      2, NULL },
-    { &hf_sipuserdata_feature_code_pointer,                      2, NULL },
-    { &hf_sipuserdata_pptp_pointer,                              2, NULL },
+    { &hf_sipuserdata_username_and_password,                     2, NULL, TRUE },
+    { &hf_sipuserdata_voicemail_server_sip_uri,                  2, NULL, TRUE },
+    { &hf_sipuserdata_voicemail_subscription_expiration_time,    4, fmt_sipuserdata_voicemail_subscription_expiration_time, TRUE },
+    { &hf_sipuserdata_network_dial_plan_pointer,                 2, NULL, TRUE },
+    { &hf_sipuserdata_application_services_profile_pointer,      2, NULL, TRUE },
+    { &hf_sipuserdata_feature_code_pointer,                      2, NULL, TRUE },
+    { &hf_sipuserdata_pptp_pointer,                              2, NULL, TRUE },
     { &hf_sipuserdata_release_timer,                             1, fmt_sipuserdata_release_timer },
     { &hf_sipuserdata_roh_timer,                                 1, fmt_sipuserdata_roh_timer },
 };

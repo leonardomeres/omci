@@ -18,7 +18,7 @@ static int hf_fecpmhistorydata_fec_seconds = -1;
 
 static const omci_attribute_t fecpmhistorydata_attrs[16] = {
     { &hf_fecpmhistorydata_interval_end_time,        1, NULL },
-    { &hf_fecpmhistorydata_threshold_data_id,        2, NULL },
+    { &hf_fecpmhistorydata_threshold_data_id,        2, NULL, TRUE },
     { &hf_fecpmhistorydata_corrected_bytes,          4, NULL },
     { &hf_fecpmhistorydata_corrected_code_words,     4, NULL },
     { &hf_fecpmhistorydata_uncorrectable_code_words, 4, NULL },

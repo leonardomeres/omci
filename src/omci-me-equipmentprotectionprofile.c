@@ -18,11 +18,11 @@ static int hf_equipmentprotectionprofile_revertive_ind = -1;
 static int hf_equipmentprotectionprofile_wait_to_restore_time = -1;
 
 static const omci_attribute_t equipmentprotectionprofile_attrs[16] = {
-    { &hf_equipmentprotectionprofile_protect_slot_1_2,     2, NULL },
-    { &hf_equipmentprotectionprofile_working_slots,        8, NULL },
+    { &hf_equipmentprotectionprofile_protect_slot_1_2,     2, NULL, TRUE },
+    { &hf_equipmentprotectionprofile_working_slots,        8, NULL, TRUE },
     { &hf_equipmentprotectionprofile_protect_status_1_2,   2, NULL },
-    { &hf_equipmentprotectionprofile_revertive_ind,        1, NULL },
-    { &hf_equipmentprotectionprofile_wait_to_restore_time, 1, NULL },
+    { &hf_equipmentprotectionprofile_revertive_ind,        1, NULL, TRUE },
+    { &hf_equipmentprotectionprofile_wait_to_restore_time, 1, NULL, TRUE },
 };
 
 const omci_attribute_t *

@@ -11,7 +11,7 @@ const omci_attribute_t *omci_me_galtdmprofile_attributes(void);
 static int hf_galtdmprofile_gem_frame_loss_integration_period = -1;
 
 static const omci_attribute_t galtdmprofile_attrs[16] = {
-    { &hf_galtdmprofile_gem_frame_loss_integration_period, 2, NULL },
+    { &hf_galtdmprofile_gem_frame_loss_integration_period, 2, NULL, TRUE },
 };
 
 const omci_attribute_t *

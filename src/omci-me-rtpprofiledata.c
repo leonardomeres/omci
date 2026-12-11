@@ -50,13 +50,13 @@ fmt_rtpprofiledata_dscp_mark(proto_tree *tree, tvbuff_t *tvb, packet_info *pinfo
 }
 
 static const omci_attribute_t rtpprofiledata_attrs[16] = {
-    { &hf_rtpprofiledata_local_port_min,        2, NULL },
-    { &hf_rtpprofiledata_local_port_max,        2, fmt_rtpprofiledata_local_port_max },
-    { &hf_rtpprofiledata_dscp_mark,              1, fmt_rtpprofiledata_dscp_mark },
-    { &hf_rtpprofiledata_piggyback_events,      1, NULL },
-    { &hf_rtpprofiledata_tone_events,           1, NULL },
-    { &hf_rtpprofiledata_dtmf_events,           1, NULL },
-    { &hf_rtpprofiledata_cas_events,            1, NULL },
+    { &hf_rtpprofiledata_local_port_min,        2, NULL, TRUE },
+    { &hf_rtpprofiledata_local_port_max,        2, fmt_rtpprofiledata_local_port_max, TRUE },
+    { &hf_rtpprofiledata_dscp_mark,              1, fmt_rtpprofiledata_dscp_mark, TRUE },
+    { &hf_rtpprofiledata_piggyback_events,      1, NULL, TRUE },
+    { &hf_rtpprofiledata_tone_events,           1, NULL, TRUE },
+    { &hf_rtpprofiledata_dtmf_events,           1, NULL, TRUE },
+    { &hf_rtpprofiledata_cas_events,            1, NULL, TRUE },
     { &hf_rtpprofiledata_ip_host_config_pointer, 2, NULL },
 };
 

@@ -33,7 +33,7 @@ fmt_gemportpmhistorydata_counter40(proto_tree *tree, tvbuff_t *tvb, packet_info 
 
 static const omci_attribute_t gemportpmhistorydata_attrs[16] = {
     { &hf_gemportpmhistorydata_interval_end_time,    1, NULL },
-    { &hf_gemportpmhistorydata_threshold_data_id,    2, NULL },
+    { &hf_gemportpmhistorydata_threshold_data_id,    2, NULL, TRUE },
     { &hf_gemportpmhistorydata_lost_packets,         4, NULL },
     { &hf_gemportpmhistorydata_misinserted_packets,  4, NULL },
     { &hf_gemportpmhistorydata_received_packets,     5, fmt_gemportpmhistorydata_counter40 },

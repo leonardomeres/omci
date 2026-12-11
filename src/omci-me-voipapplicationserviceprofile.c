@@ -163,14 +163,14 @@ fmt_voipapplicationserviceprofile_dial_tone_feature_delay(proto_tree *tree, tvbu
 }
 
 static const omci_attribute_t voipapplicationserviceprofile_attrs[16] = {
-    { &hf_voipapplicationserviceprofile_cid_features,                       1, fmt_voipapplicationserviceprofile_cid_features },
-    { &hf_voipapplicationserviceprofile_call_waiting_features,              1, fmt_voipapplicationserviceprofile_call_waiting_features },
-    { &hf_voipapplicationserviceprofile_call_progress_or_transfer_features, 2, fmt_voipapplicationserviceprofile_call_progress_or_transfer_features },
-    { &hf_voipapplicationserviceprofile_call_presentation_features,        2, fmt_voipapplicationserviceprofile_call_presentation_features },
-    { &hf_voipapplicationserviceprofile_direct_connect_feature,            1, fmt_voipapplicationserviceprofile_direct_connect_feature },
-    { &hf_voipapplicationserviceprofile_direct_connect_uri_pointer,        2, fmt_voipapplicationserviceprofile_uri_pointer },
-    { &hf_voipapplicationserviceprofile_bridged_line_agent_uri_pointer,    2, fmt_voipapplicationserviceprofile_uri_pointer },
-    { &hf_voipapplicationserviceprofile_conference_factory_uri_pointer,    2, fmt_voipapplicationserviceprofile_uri_pointer },
+    { &hf_voipapplicationserviceprofile_cid_features,                       1, fmt_voipapplicationserviceprofile_cid_features, TRUE },
+    { &hf_voipapplicationserviceprofile_call_waiting_features,              1, fmt_voipapplicationserviceprofile_call_waiting_features, TRUE },
+    { &hf_voipapplicationserviceprofile_call_progress_or_transfer_features, 2, fmt_voipapplicationserviceprofile_call_progress_or_transfer_features, TRUE },
+    { &hf_voipapplicationserviceprofile_call_presentation_features,        2, fmt_voipapplicationserviceprofile_call_presentation_features, TRUE },
+    { &hf_voipapplicationserviceprofile_direct_connect_feature,            1, fmt_voipapplicationserviceprofile_direct_connect_feature, TRUE },
+    { &hf_voipapplicationserviceprofile_direct_connect_uri_pointer,        2, fmt_voipapplicationserviceprofile_uri_pointer, TRUE },
+    { &hf_voipapplicationserviceprofile_bridged_line_agent_uri_pointer,    2, fmt_voipapplicationserviceprofile_uri_pointer, TRUE },
+    { &hf_voipapplicationserviceprofile_conference_factory_uri_pointer,    2, fmt_voipapplicationserviceprofile_uri_pointer, TRUE },
     { &hf_voipapplicationserviceprofile_dial_tone_feature_delay,           2, fmt_voipapplicationserviceprofile_dial_tone_feature_delay },
     { &hf_voipapplicationserviceprofile_ip_host_pointer,                   2, NULL },
 };

@@ -74,7 +74,7 @@ fmt_multicastsubscribermonitor_ipv6_table(proto_tree *tree, tvbuff_t *tvb, packe
 }
 
 static const omci_attribute_t multicastsubscribermonitor_attrs[16] = {
-    { &hf_multicastsubscribermonitor_me_type,                     1, NULL },
+    { &hf_multicastsubscribermonitor_me_type,                     1, NULL, TRUE },
     { &hf_multicastsubscribermonitor_current_multicast_bandwidth, 4, fmt_multicastsubscribermonitor_bandwidth },
     { &hf_multicastsubscribermonitor_max_join_messages_counter,   4, NULL },
     { &hf_multicastsubscribermonitor_bandwidth_exceeded_counter,  4, NULL },

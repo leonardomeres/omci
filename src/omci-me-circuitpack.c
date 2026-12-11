@@ -184,16 +184,16 @@ fmt_circuitpack_power_shed_override(proto_tree *tree, tvbuff_t *tvb, packet_info
 }
 
 static const omci_attribute_t circuitpack_attrs[16] = {
-    { &hf_circuitpack_type,                          1, fmt_circuitpack_type },
+    { &hf_circuitpack_type,                          1, fmt_circuitpack_type, TRUE },
     { &hf_circuitpack_number_of_ports,                1, NULL },
     { &hf_circuitpack_serial_number,                  8, NULL },
     { &hf_circuitpack_version,                       14, NULL },
     { &hf_circuitpack_vendor_id,                      4, NULL },
-    { &hf_circuitpack_administrative_state,           1, NULL },
+    { &hf_circuitpack_administrative_state,           1, NULL, TRUE },
     { &hf_circuitpack_operational_state,              1, NULL },
     { &hf_circuitpack_bridged_or_ip_ind,              1, NULL },
     { &hf_circuitpack_equipment_id,                  20, NULL },
-    { &hf_circuitpack_card_configuration,             1, NULL },
+    { &hf_circuitpack_card_configuration,             1, NULL, TRUE },
     { &hf_circuitpack_total_tcont_buffer_number,      1, NULL },
     { &hf_circuitpack_total_priority_queue_number,    1, NULL },
     { &hf_circuitpack_total_traffic_scheduler_number, 1, NULL },

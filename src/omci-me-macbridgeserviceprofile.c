@@ -47,15 +47,15 @@ fmt_macbridgeserviceprofile_mac_learning_depth(proto_tree *tree, tvbuff_t *tvb, 
 }
 
 static const omci_attribute_t macbridgeserviceprofile_attrs[16] = {
-    { &hf_macbridgeserviceprofile_spanning_tree_ind,            1, NULL },
-    { &hf_macbridgeserviceprofile_learning_ind,                 1, NULL },
-    { &hf_macbridgeserviceprofile_port_bridging_ind,            1, NULL },
-    { &hf_macbridgeserviceprofile_priority,                     2, NULL },
-    { &hf_macbridgeserviceprofile_max_age,                      2, NULL },
-    { &hf_macbridgeserviceprofile_hello_time,                   2, NULL },
-    { &hf_macbridgeserviceprofile_forward_delay,                2, NULL },
-    { &hf_macbridgeserviceprofile_unknown_mac_address_discard,  1, NULL },
-    { &hf_macbridgeserviceprofile_mac_learning_depth,           1, fmt_macbridgeserviceprofile_mac_learning_depth },
+    { &hf_macbridgeserviceprofile_spanning_tree_ind,            1, NULL, TRUE },
+    { &hf_macbridgeserviceprofile_learning_ind,                 1, NULL, TRUE },
+    { &hf_macbridgeserviceprofile_port_bridging_ind,            1, NULL, TRUE },
+    { &hf_macbridgeserviceprofile_priority,                     2, NULL, TRUE },
+    { &hf_macbridgeserviceprofile_max_age,                      2, NULL, TRUE },
+    { &hf_macbridgeserviceprofile_hello_time,                   2, NULL, TRUE },
+    { &hf_macbridgeserviceprofile_forward_delay,                2, NULL, TRUE },
+    { &hf_macbridgeserviceprofile_unknown_mac_address_discard,  1, NULL, TRUE },
+    { &hf_macbridgeserviceprofile_mac_learning_depth,           1, fmt_macbridgeserviceprofile_mac_learning_depth, TRUE },
     { &hf_macbridgeserviceprofile_dynamic_filtering_ageing_time, 4, NULL },
 };
 

@@ -71,7 +71,13 @@ name, e.g. `omci-me-unig.c` for UNI-G). It needs:
    decisions, sentinel values, or conditional text (see `fmt_anig_*` in
    `omci-me-anig.c` for three different shapes of this).
 4. The `static const omci_attribute_t <name>_attrs[16] = { ... }` table
-   itself, and the two exported functions.
+   itself, and the two exported functions. Each entry is
+   `{ &hf_xxx, length, formatter, set_by_create }` — `set_by_create` (from
+   the Go `AttributeDetails.SetByCreate` field for that attribute) controls
+   whether a Create request shows this attribute; it can be omitted
+   (defaults to `FALSE` via zero-init) for every attribute that isn't
+   set-by-create, so most existing entries only ever had 3 fields and don't
+   need touching.
 
 ## Wiring it into the core dissector
 
@@ -100,8 +106,6 @@ If the ME or the testing you do needs any of these, that's new work in the
 shared framework (`packet-omci.c`), not something to special-case inside one
 ME's file — flag it rather than hacking around it locally:
 
-- **Create** requests (implicit attribute list in creation order, no mask —
-  out of scope so far because ANI-G is never OLT-created; some MEs *are*).
 - **Alarm** (224-bit alarm bitmap, different shape entirely) and
   **Attribute Value Change** framing.
 - **Set Table** (repeated table rows) and **Get Current Data**.
