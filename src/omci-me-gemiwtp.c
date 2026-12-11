@@ -7,6 +7,8 @@
 
 void omci_me_gemiwtp_register(int proto_omci);
 const omci_attribute_t *omci_me_gemiwtp_attributes(void);
+guint omci_me_gemiwtp_resolve_pointer(const guint32 raw_attrs[16],
+                                      omci_pointer_t out[OMCI_MAX_POINTERS_PER_ME]);
 
 static int hf_gemiwtp_gem_port_network_ctp_connectivity_pointer = -1;
 static int hf_gemiwtp_interworking_option = -1;
@@ -90,4 +92,65 @@ omci_me_gemiwtp_register(int proto_omci)
     };
 
     proto_register_field_array(proto_omci, hf, array_length(hf));
+}
+
+/* Attribute 1 (GEM Port Network CTP connectivity pointer) -> GEM Port
+ * Network CTP (268); attribute 3 (Service profile pointer), when
+ * attribute 2 (Interworking option) isn't "MAC bridged LAN" -> whichever
+ * class attribute 2 names; attribute 7 (GAL profile pointer) -> GAL
+ * Ethernet Profile (272). Mirrors
+ * omci_tools/internal/omci/me.go's DissectGemIWTP. */
+guint
+omci_me_gemiwtp_resolve_pointer(const guint32 raw_attrs[16], omci_pointer_t out[OMCI_MAX_POINTERS_PER_ME])
+{
+    static const struct {
+        guint8 option;
+        guint16 me_class;
+    } option_map[] = {
+        { 0, 21  }, /* Circuit-emulated TDM */
+        { 4, 128 }, /* Video return path */
+        { 5, 130 }, /* 802.1p mapper */
+        { 7, 21  }, /* MPLS PW TDM service */
+    };
+    guint n = 0;
+
+    if (raw_attrs[0] != OMCI_RAW_UNSET && n < OMCI_MAX_POINTERS_PER_ME) {
+        out[n].target_me_class = 268;
+        out[n].target_instance = (guint16) raw_attrs[0];
+        out[n].explicit_pointer = TRUE;
+        out[n].direction = OMCI_PTR_DIR_NONE;
+        out[n].source_attr = 1;
+        n++;
+    }
+
+    if (raw_attrs[1] != OMCI_RAW_UNSET && raw_attrs[2] != OMCI_RAW_UNSET && n < OMCI_MAX_POINTERS_PER_ME) {
+        guint8 option = (guint8) raw_attrs[1];
+
+        if (option != 1 /* MAC bridged LAN: no pointer */) {
+            guint i;
+
+            for (i = 0; i < G_N_ELEMENTS(option_map); i++) {
+                if (option_map[i].option == option) {
+                    out[n].target_me_class = option_map[i].me_class;
+                    out[n].target_instance = (guint16) raw_attrs[2];
+                    out[n].explicit_pointer = TRUE;
+                    out[n].direction = OMCI_PTR_DIR_NONE;
+                    out[n].source_attr = 3;
+                    n++;
+                    break;
+                }
+            }
+        }
+    }
+
+    if (raw_attrs[6] != OMCI_RAW_UNSET && n < OMCI_MAX_POINTERS_PER_ME) {
+        out[n].target_me_class = 272;
+        out[n].target_instance = (guint16) raw_attrs[6];
+        out[n].explicit_pointer = TRUE;
+        out[n].direction = OMCI_PTR_DIR_NONE;
+        out[n].source_attr = 7;
+        n++;
+    }
+
+    return n;
 }

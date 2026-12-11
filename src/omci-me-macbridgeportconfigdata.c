@@ -7,6 +7,8 @@
 
 void omci_me_macbridgeportconfigdata_register(int proto_omci);
 const omci_attribute_t *omci_me_macbridgeportconfigdata_attributes(void);
+guint omci_me_macbridgeportconfigdata_resolve_pointer(const guint32 raw_attrs[16],
+                                                       omci_pointer_t out[OMCI_MAX_POINTERS_PER_ME]);
 
 static int hf_macbridgeportconfigdata_bridge_id_pointer = -1;
 static int hf_macbridgeportconfigdata_port_num = -1;
@@ -133,4 +135,75 @@ omci_me_macbridgeportconfigdata_register(int proto_omci)
     };
 
     proto_register_field_array(proto_omci, hf, array_length(hf));
+}
+
+/* Attribute 1 (Bridge ID pointer) -> MAC Bridge Service Profile (45);
+ * attribute 4 (TP pointer) -> whichever class attribute 3 (TP type) names
+ * (134 is retargeted to IPv6 Host Config Data (347) centrally, in
+ * omci-relationship.c, when that applies); attributes 11/12 (outbound/
+ * inbound TD pointer) -> Traffic Descriptor (280). Mirrors
+ * omci_tools/internal/omci/me.go's DissectMacBridgePortConfigData. */
+guint
+omci_me_macbridgeportconfigdata_resolve_pointer(const guint32 raw_attrs[16],
+                                                 omci_pointer_t out[OMCI_MAX_POINTERS_PER_ME])
+{
+    static const struct {
+        guint8 tp_type;
+        guint16 me_class;
+        gboolean up;
+    } tp_type_map[] = {
+        { 1,  11,  TRUE  }, /* PPTP Ethernet UNI */
+        { 3,  130, FALSE }, /* 802.1p Mapper Service Profile */
+        { 4,  134, TRUE  }, /* IP host config data */
+        { 5,  266, FALSE }, /* GEM IW TP */
+        { 6,  281, FALSE }, /* Multicast GEM IW TP */
+        { 11, 329, TRUE  }, /* VEIP */
+    };
+    guint n = 0;
+
+    if (raw_attrs[0] != OMCI_RAW_UNSET && n < OMCI_MAX_POINTERS_PER_ME) {
+        out[n].target_me_class = 45;
+        out[n].target_instance = (guint16) raw_attrs[0];
+        out[n].explicit_pointer = TRUE;
+        out[n].direction = OMCI_PTR_DIR_NONE;
+        out[n].source_attr = 1;
+        n++;
+    }
+
+    if (raw_attrs[2] != OMCI_RAW_UNSET && raw_attrs[3] != OMCI_RAW_UNSET && n < OMCI_MAX_POINTERS_PER_ME) {
+        guint8 tp_type = (guint8) raw_attrs[2];
+        guint i;
+
+        for (i = 0; i < G_N_ELEMENTS(tp_type_map); i++) {
+            if (tp_type_map[i].tp_type == tp_type) {
+                out[n].target_me_class = tp_type_map[i].me_class;
+                out[n].target_instance = (guint16) raw_attrs[3];
+                out[n].explicit_pointer = TRUE;
+                out[n].direction = tp_type_map[i].up ? OMCI_PTR_DIR_UP : OMCI_PTR_DIR_NONE;
+                out[n].source_attr = 4;
+                n++;
+                break;
+            }
+        }
+    }
+
+    if (raw_attrs[10] != OMCI_RAW_UNSET && n < OMCI_MAX_POINTERS_PER_ME) {
+        out[n].target_me_class = 280;
+        out[n].target_instance = (guint16) raw_attrs[10];
+        out[n].explicit_pointer = TRUE;
+        out[n].direction = OMCI_PTR_DIR_NONE;
+        out[n].source_attr = 11;
+        n++;
+    }
+
+    if (raw_attrs[11] != OMCI_RAW_UNSET && n < OMCI_MAX_POINTERS_PER_ME) {
+        out[n].target_me_class = 280;
+        out[n].target_instance = (guint16) raw_attrs[11];
+        out[n].explicit_pointer = TRUE;
+        out[n].direction = OMCI_PTR_DIR_NONE;
+        out[n].source_attr = 12;
+        n++;
+    }
+
+    return n;
 }

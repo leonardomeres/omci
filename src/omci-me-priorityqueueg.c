@@ -8,6 +8,8 @@
 
 void omci_me_priorityqueueg_register(int proto_omci);
 const omci_attribute_t *omci_me_priorityqueueg_attributes(void);
+guint omci_me_priorityqueueg_resolve_pointer(const guint32 raw_attrs[16],
+                                              omci_pointer_t out[OMCI_MAX_POINTERS_PER_ME]);
 
 static int hf_priorityqueueg_queue_configuration_option = -1;
 static int hf_priorityqueueg_maximum_queue_size = -1;
@@ -222,4 +224,21 @@ omci_me_priorityqueueg_register(int proto_omci)
     };
 
     proto_register_field_array(proto_omci, hf, array_length(hf));
+}
+
+/* Attribute 7 (Traffic scheduler pointer) -> Traffic Scheduler-G (278).
+ * Mirrors omci_tools/internal/omci/me.go's DissectPriorityQueue. */
+guint
+omci_me_priorityqueueg_resolve_pointer(const guint32 raw_attrs[16],
+                                        omci_pointer_t out[OMCI_MAX_POINTERS_PER_ME])
+{
+    if (raw_attrs[6] == OMCI_RAW_UNSET)
+        return 0;
+
+    out[0].target_me_class = 278;
+    out[0].target_instance = (guint16) raw_attrs[6];
+    out[0].explicit_pointer = TRUE;
+    out[0].direction = OMCI_PTR_DIR_NONE;
+    out[0].source_attr = 7;
+    return 1;
 }

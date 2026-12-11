@@ -10,8 +10,12 @@
  */
 
 #include <epan/packet.h>
+#include <string.h>
 
 #include "omci-me.h"
+#include "omci-relationship.h"
+
+void omci_menu_register(int proto_omci);
 
 void proto_register_omci(void);
 void proto_reg_handoff_omci(void);
@@ -264,6 +268,34 @@ const omci_attribute_t *omci_me_ethernetframeextendedpm_attributes(void);
 
 void omci_me_gemportnetworkctppmhistorydata_register(int proto_omci);
 const omci_attribute_t *omci_me_gemportnetworkctppmhistorydata_attributes(void);
+
+/* Pointer resolvers for the relationship diagram feature (see
+ * omci-relationship.h): one per ME class whose attributes can point at
+ * another ME instance. Only a curated subset of classes has one so far
+ * (matching omci_tools' "simplified" relationship diagram mode); the rest
+ * return no pointers via find_me_pointer_resolver() until ported. */
+guint omci_me_macbridgeportconfigdata_resolve_pointer(const guint32 raw_attrs[16],
+                                                       omci_pointer_t out[OMCI_MAX_POINTERS_PER_ME]);
+guint omci_me_8021pmapperserviceprofile_resolve_pointer(const guint32 raw_attrs[16],
+                                                         omci_pointer_t out[OMCI_MAX_POINTERS_PER_ME]);
+guint omci_me_iphostconfigdata_resolve_pointer(const guint32 raw_attrs[16],
+                                                omci_pointer_t out[OMCI_MAX_POINTERS_PER_ME]);
+guint omci_me_evtocd_resolve_pointer(const guint32 raw_attrs[16],
+                                     omci_pointer_t out[OMCI_MAX_POINTERS_PER_ME]);
+guint omci_me_gemiwtp_resolve_pointer(const guint32 raw_attrs[16],
+                                      omci_pointer_t out[OMCI_MAX_POINTERS_PER_ME]);
+guint omci_me_gemportnetworkctp_resolve_pointer(const guint32 raw_attrs[16],
+                                                 omci_pointer_t out[OMCI_MAX_POINTERS_PER_ME]);
+guint omci_me_priorityqueueg_resolve_pointer(const guint32 raw_attrs[16],
+                                              omci_pointer_t out[OMCI_MAX_POINTERS_PER_ME]);
+guint omci_me_multicastgemiwtp_resolve_pointer(const guint32 raw_attrs[16],
+                                                omci_pointer_t out[OMCI_MAX_POINTERS_PER_ME]);
+guint omci_me_veip_resolve_pointer(const guint32 raw_attrs[16],
+                                   omci_pointer_t out[OMCI_MAX_POINTERS_PER_ME]);
+guint omci_me_ipv6hostconfigdata_resolve_pointer(const guint32 raw_attrs[16],
+                                                  omci_pointer_t out[OMCI_MAX_POINTERS_PER_ME]);
+guint omci_me_trafficschedulerg_resolve_pointer(const guint32 raw_attrs[16],
+                                                 omci_pointer_t out[OMCI_MAX_POINTERS_PER_ME]);
 
 static int proto_omci = -1;
 
@@ -522,6 +554,56 @@ find_me_attributes(guint16 me_class)
     return NULL;
 }
 
+typedef struct {
+    guint16 me_class;
+    omci_pointer_resolver_t resolve;
+} omci_me_pointer_entry_t;
+
+/* Only MEs that actually carry a pointer attribute need a line here;
+ * everything else simply has no entry, which find_me_pointer_resolver()
+ * reports the same way an ME with zero outgoing pointers would. */
+static const omci_me_pointer_entry_t omci_me_pointer_table[] = {
+    { 47,  omci_me_macbridgeportconfigdata_resolve_pointer },
+    { 130, omci_me_8021pmapperserviceprofile_resolve_pointer },
+    { 134, omci_me_iphostconfigdata_resolve_pointer },
+    { 171, omci_me_evtocd_resolve_pointer },
+    { 266, omci_me_gemiwtp_resolve_pointer },
+    { 268, omci_me_gemportnetworkctp_resolve_pointer },
+    { 277, omci_me_priorityqueueg_resolve_pointer },
+    { 281, omci_me_multicastgemiwtp_resolve_pointer },
+    { 329, omci_me_veip_resolve_pointer },
+    { 347, omci_me_ipv6hostconfigdata_resolve_pointer },
+    { 278, omci_me_trafficschedulerg_resolve_pointer },
+    { 0, NULL }
+};
+
+static omci_pointer_resolver_t
+find_me_pointer_resolver(guint16 me_class)
+{
+    const omci_me_pointer_entry_t *entry;
+    for (entry = omci_me_pointer_table; entry->resolve != NULL; entry++) {
+        if (entry->me_class == me_class)
+            return entry->resolve;
+    }
+    return NULL;
+}
+
+/* A pointer attribute is always a 2-byte ME instance number per G.988;
+ * other lengths are read too (for completeness) but never resolved as
+ * pointers. Anything wider is reported as OMCI_RAW_UNSET - no ME pointer
+ * attribute is ever that wide, so nothing of interest is lost. */
+static guint32
+read_raw_attr_value(tvbuff_t *tvb, guint32 offset, guint16 length)
+{
+    switch (length) {
+    case 1: return tvb_get_guint8(tvb, offset);
+    case 2: return tvb_get_ntohs(tvb, offset);
+    case 3: return tvb_get_ntoh24(tvb, offset);
+    case 4: return tvb_get_ntohl(tvb, offset);
+    default: return OMCI_RAW_UNSET;
+    }
+}
+
 /* Walks a 16-bit G.988 attribute mask (bit 15 = attribute #1 ... bit 0 =
  * attribute #16), adding one tree item per set bit using the ME's attribute
  * table. When show_values is FALSE (a bare Get request), only the attribute
@@ -529,7 +611,8 @@ find_me_attributes(guint16 me_class)
 static void
 dissect_omci_attribute_mask(tvbuff_t *tvb, packet_info *pinfo, proto_tree *tree,
                              guint32 offset, guint32 limit, guint16 mask,
-                             const omci_attribute_t *attrs, gboolean show_values)
+                             const omci_attribute_t *attrs, gboolean show_values,
+                             guint32 raw_out[16])
 {
     int i;
 
@@ -549,6 +632,9 @@ dissect_omci_attribute_mask(tvbuff_t *tvb, packet_info *pinfo, proto_tree *tree,
         length = attrs[i].length;
         if (length == 0 || offset + length > limit)
             break; /* undescribed attribute slot, or not enough bytes left to continue safely */
+
+        if (raw_out != NULL)
+            raw_out[i] = read_raw_attr_value(tvb, offset, length);
 
         if (attrs[i].formatter) {
             item = attrs[i].formatter(tree, tvb, pinfo, offset, length, *attrs[i].hf);
@@ -571,7 +657,8 @@ dissect_omci_attribute_mask(tvbuff_t *tvb, packet_info *pinfo, proto_tree *tree,
  * set_by_create flag rather than being inferred from a mask. */
 static void
 dissect_omci_attribute_create_list(tvbuff_t *tvb, packet_info *pinfo, proto_tree *tree,
-                                    guint32 offset, guint32 limit, const omci_attribute_t *attrs)
+                                    guint32 offset, guint32 limit, const omci_attribute_t *attrs,
+                                    guint32 raw_out[16])
 {
     int i;
 
@@ -585,6 +672,9 @@ dissect_omci_attribute_create_list(tvbuff_t *tvb, packet_info *pinfo, proto_tree
         length = attrs[i].length;
         if (length == 0 || offset + length > limit)
             break;
+
+        if (raw_out != NULL)
+            raw_out[i] = read_raw_attr_value(tvb, offset, length);
 
         if (attrs[i].formatter) {
             item = attrs[i].formatter(tree, tvb, pinfo, offset, length, *attrs[i].hf);
@@ -776,7 +866,7 @@ dissect_omci(tvbuff_t *tvb, packet_info *pinfo, proto_tree *tree, void *data _U_
     proto_tree *omci_tree, *id_tree;
     guint32 offset = 0;
     guint32 avail;
-    guint8 mt_byte, msg_type, ak, dev_id;
+    guint8 mt_byte, msg_type, ar, ak, dev_id;
     guint16 trans_corr, me_class, me_instance;
     guint32 content_len;
     gboolean extended;
@@ -808,6 +898,7 @@ dissect_omci(tvbuff_t *tvb, packet_info *pinfo, proto_tree *tree, void *data _U_
     mt_byte = tvb_get_guint8(tvb, offset);
     msg_type = mt_byte & 0x1F;
     ak = (mt_byte & 0x20) >> 5;
+    ar = (mt_byte & 0x40) >> 6;
     mt_item = proto_tree_add_bitmask(omci_tree, tvb, offset, hf_omci_msg_type_byte,
                                       ett_omci_msg_type, mt_fields, ENC_BIG_ENDIAN);
     (void) mt_item;
@@ -913,6 +1004,13 @@ dissect_omci(tvbuff_t *tvb, packet_info *pinfo, proto_tree *tree, void *data _U_
             guint32 mask_offset = 0;    /* relative to content_start */
             gboolean have_mask = FALSE;
             gboolean show_values = TRUE;
+            guint32 raw_attrs[16];
+            int ri;
+            omci_pointer_resolver_t resolver;
+            omci_relationship_tap_data_t tap_data;
+
+            for (ri = 0; ri < 16; ri++)
+                raw_attrs[ri] = OMCI_RAW_UNSET;
 
             if (msg_type == OMCI_MT_SET && ak == 0) {
                 mask_offset = 0; have_mask = TRUE; show_values = TRUE;
@@ -930,10 +1028,26 @@ dissect_omci(tvbuff_t *tvb, packet_info *pinfo, proto_tree *tree, void *data _U_
 
                 proto_tree_add_item(content_tree, hf_omci_attr_mask, tvb, mask_abs_offset, 2, ENC_BIG_ENDIAN);
                 dissect_omci_attribute_mask(tvb, pinfo, content_tree, mask_abs_offset + 2, content_end,
-                                             mask, attrs, show_values);
+                                             mask, attrs, show_values, show_values ? raw_attrs : NULL);
             } else if (msg_type == OMCI_MT_CREATE && ak == 0) {
-                dissect_omci_attribute_create_list(tvb, pinfo, content_tree, content_start, content_end, attrs);
+                dissect_omci_attribute_create_list(tvb, pinfo, content_tree, content_start, content_end,
+                                                    attrs, raw_attrs);
             }
+
+            /* Feed the relationship diagram's data layer (omci-relationship.c):
+             * resolve any pointers this message's attribute values carry, and
+             * let it track who created/touched this ME instance. A no-op,
+             * cheap check when nothing is listening (see
+             * omci_relationship_queue()). */
+            tap_data.me_class = effective_me_class;
+            tap_data.me_instance = effective_me_instance;
+            tap_data.msg_type = msg_type;
+            tap_data.ar = ar;
+            tap_data.ak = ak;
+            resolver = find_me_pointer_resolver(effective_me_class);
+            tap_data.pointer_count = resolver ? resolver(raw_attrs, tap_data.pointers) : 0;
+            memcpy(tap_data.raw_attrs, raw_attrs, sizeof(raw_attrs));
+            omci_relationship_queue(pinfo, &tap_data);
         }
 
         if (msg_type >= OMCI_MT_START_SOFTWARE_DOWNLOAD && msg_type <= OMCI_MT_COMMIT_SOFTWARE) {
@@ -1089,6 +1203,8 @@ proto_register_omci(void)
     proto_omci = proto_register_protocol("OMCI", "OMCI", "omci");
     proto_register_field_array(proto_omci, hf, array_length(hf));
     proto_register_subtree_array(ett, array_length(ett));
+    omci_relationship_register_tap(proto_omci);
+    omci_menu_register(proto_omci);
     omci_me_anig_register(proto_omci);
     omci_me_cardholder_register(proto_omci);
     omci_me_ontdata_register(proto_omci);

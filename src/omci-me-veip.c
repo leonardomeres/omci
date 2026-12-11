@@ -7,6 +7,8 @@
 
 void omci_me_veip_register(int proto_omci);
 const omci_attribute_t *omci_me_veip_attributes(void);
+guint omci_me_veip_resolve_pointer(const guint32 raw_attrs[16],
+                                   omci_pointer_t out[OMCI_MAX_POINTERS_PER_ME]);
 
 static int hf_veip_administrative_state = -1;
 static int hf_veip_operational_state = -1;
@@ -64,4 +66,20 @@ omci_me_veip_register(int proto_omci)
     };
 
     proto_register_field_array(proto_omci, hf, array_length(hf));
+}
+
+/* Attribute 4 (TCP/UDP pointer) -> TCP/UDP Config Data (136). Mirrors
+ * omci_tools/internal/omci/me.go's DissectVEIP. */
+guint
+omci_me_veip_resolve_pointer(const guint32 raw_attrs[16], omci_pointer_t out[OMCI_MAX_POINTERS_PER_ME])
+{
+    if (raw_attrs[3] == OMCI_RAW_UNSET)
+        return 0;
+
+    out[0].target_me_class = 136;
+    out[0].target_instance = (guint16) raw_attrs[3];
+    out[0].explicit_pointer = TRUE;
+    out[0].direction = OMCI_PTR_DIR_NONE;
+    out[0].source_attr = 4;
+    return 1;
 }

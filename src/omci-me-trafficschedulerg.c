@@ -7,6 +7,8 @@
 
 void omci_me_trafficschedulerg_register(int proto_omci);
 const omci_attribute_t *omci_me_trafficschedulerg_attributes(void);
+guint omci_me_trafficschedulerg_resolve_pointer(const guint32 raw_attrs[16],
+                                                 omci_pointer_t out[OMCI_MAX_POINTERS_PER_ME]);
 
 static int hf_trafficschedulerg_tcont_pointer = -1;
 static int hf_trafficschedulerg_traffic_scheduler_pointer = -1;
@@ -52,4 +54,33 @@ omci_me_trafficschedulerg_register(int proto_omci)
     };
 
     proto_register_field_array(proto_omci, hf, array_length(hf));
+}
+
+/* Attribute 1 (TCONT pointer) -> T-CONT (262); attribute 2 (Traffic
+ * scheduler pointer) -> another Traffic Scheduler-G (278), for cascaded
+ * schedulers. Mirrors omci_tools/internal/omci/me.go's
+ * DissectTrafficScheduler. */
+guint
+omci_me_trafficschedulerg_resolve_pointer(const guint32 raw_attrs[16],
+                                           omci_pointer_t out[OMCI_MAX_POINTERS_PER_ME])
+{
+    guint count = 0;
+
+    if (raw_attrs[0] != OMCI_RAW_UNSET) {
+        out[count].target_me_class = 262;
+        out[count].target_instance = (guint16) raw_attrs[0];
+        out[count].explicit_pointer = TRUE;
+        out[count].direction = OMCI_PTR_DIR_NONE;
+        out[count].source_attr = 1;
+        count++;
+    }
+    if (raw_attrs[1] != OMCI_RAW_UNSET) {
+        out[count].target_me_class = 278;
+        out[count].target_instance = (guint16) raw_attrs[1];
+        out[count].explicit_pointer = TRUE;
+        out[count].direction = OMCI_PTR_DIR_NONE;
+        out[count].source_attr = 2;
+        count++;
+    }
+    return count;
 }
