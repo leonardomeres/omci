@@ -7,6 +7,8 @@
 
 void omci_me_ethernetpmhistorydata_register(int proto_omci);
 const omci_attribute_t *omci_me_ethernetpmhistorydata_attributes(void);
+guint omci_me_ethernetpmhistorydata_resolve_pointer(const guint32 raw_attrs[16],
+                                                     omci_pointer_t out[OMCI_MAX_POINTERS_PER_ME]);
 
 static int hf_ethernetpmhistorydata_interval_end_time = -1;
 static int hf_ethernetpmhistorydata_threshold_data_id = -1;
@@ -105,4 +107,34 @@ omci_me_ethernetpmhistorydata_register(int proto_omci)
     };
 
     proto_register_field_array(proto_omci, hf, array_length(hf));
+}
+
+/* Attribute 2 (Threshold data 1/2 id) -> both Threshold Data 1 (273) and
+ * Threshold Data 2 (274), the same instance number naming both at once -
+ * mirrors omci_tools' DissectEthernetPmHistoryData, including its own
+ * "Workarround because this attribute points to 2 MEs" comment. The second
+ * entry uses a synthetic source_attr (attribute number + 100) since both
+ * come from the same real attribute and merge_pointers() keys on
+ * source_attr to tell pointers apart. */
+guint
+omci_me_ethernetpmhistorydata_resolve_pointer(const guint32 raw_attrs[16], omci_pointer_t out[OMCI_MAX_POINTERS_PER_ME])
+{
+    guint n = 0;
+
+    if (raw_attrs[1] != OMCI_RAW_UNSET && !omci_pointer_is_null(raw_attrs[1])) {
+        out[n].target_me_class = 273;
+        out[n].target_instance = (guint16) raw_attrs[1];
+        out[n].explicit_pointer = TRUE;
+        out[n].direction = OMCI_PTR_DIR_NONE;
+        out[n].source_attr = 2;
+        n++;
+
+        out[n].target_me_class = 274;
+        out[n].target_instance = (guint16) raw_attrs[1];
+        out[n].explicit_pointer = TRUE;
+        out[n].direction = OMCI_PTR_DIR_NONE;
+        out[n].source_attr = 102;
+        n++;
+    }
+    return n;
 }

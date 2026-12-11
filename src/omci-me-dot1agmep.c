@@ -6,6 +6,8 @@
 #include "omci-me.h"
 
 void omci_me_dot1agmep_register(int proto_omci);
+guint omci_me_dot1agmep_resolve_pointer(const guint32 raw_attrs[16],
+                                         omci_pointer_t out[OMCI_MAX_POINTERS_PER_ME]);
 const omci_attribute_t *omci_me_dot1agmep_attributes(void);
 
 static int hf_dot1agmep_layer_2_entity_pointer = -1;
@@ -200,4 +202,35 @@ omci_me_dot1agmep_register(int proto_omci)
     };
 
     proto_register_field_array(proto_omci, hf, array_length(hf));
+}
+
+/* Attribute 1 (Layer 2 entity pointer) is a pointer whose target class
+ * only attribute 2's own value (the layer 2 entity type selector) can
+ * tell apart - 1 means 802.1p mapper service profile (130), anything else
+ * means MAC bridge port configuration data (47), matching omci_tools'
+ * DissectDot1agMep. Attribute 3 (MA pointer) -> Dot1ag maintenance
+ * association (300, not independently dissected by this plugin - shows
+ * as a phantom node in complete mode). */
+guint
+omci_me_dot1agmep_resolve_pointer(const guint32 raw_attrs[16], omci_pointer_t out[OMCI_MAX_POINTERS_PER_ME])
+{
+    guint n = 0;
+
+    if (raw_attrs[0] != OMCI_RAW_UNSET && raw_attrs[1] != OMCI_RAW_UNSET && !omci_pointer_is_null(raw_attrs[0])) {
+        out[n].target_me_class = (raw_attrs[1] == 1) ? 130 : 47;
+        out[n].target_instance = (guint16) raw_attrs[0];
+        out[n].explicit_pointer = TRUE;
+        out[n].direction = OMCI_PTR_DIR_NONE;
+        out[n].source_attr = 1;
+        n++;
+    }
+    if (raw_attrs[2] != OMCI_RAW_UNSET && !omci_pointer_is_null(raw_attrs[2])) {
+        out[n].target_me_class = 300;
+        out[n].target_instance = (guint16) raw_attrs[2];
+        out[n].explicit_pointer = TRUE;
+        out[n].direction = OMCI_PTR_DIR_NONE;
+        out[n].source_attr = 3;
+        n++;
+    }
+    return n;
 }

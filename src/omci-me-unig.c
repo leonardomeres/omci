@@ -5,6 +5,8 @@
 #include "omci-me.h"
 
 void omci_me_unig_register(int proto_omci);
+guint omci_me_unig_resolve_pointer(const guint32 raw_attrs[16],
+                                    omci_pointer_t out[OMCI_MAX_POINTERS_PER_ME]);
 const omci_attribute_t *omci_me_unig_attributes(void);
 
 static int hf_unig_deprecated = -1;
@@ -78,4 +80,35 @@ omci_me_unig_register(int proto_omci)
     };
 
     proto_register_field_array(proto_omci, hf, array_length(hf));
+}
+
+/* Attribute 4 (Management capability pointer) -> VEIP (329, 0 means "OMCI
+ * management, no pointer"); attribute 5 (Non-OMCI management identifier)
+ * -> Large string (157). Mirrors omci_tools' DissectUniG - except its own
+ * instance-correlation pointer to whichever PPTP UNI shares this
+ * instance's number, which has no attribute value to resolve and is
+ * synthesized centrally instead (see
+ * omci-relationship.c:sync_unig_pointer()). */
+guint
+omci_me_unig_resolve_pointer(const guint32 raw_attrs[16], omci_pointer_t out[OMCI_MAX_POINTERS_PER_ME])
+{
+    guint n = 0;
+
+    if (raw_attrs[3] != OMCI_RAW_UNSET && !omci_pointer_is_null(raw_attrs[3])) {
+        out[n].target_me_class = 329;
+        out[n].target_instance = (guint16) raw_attrs[3];
+        out[n].explicit_pointer = TRUE;
+        out[n].direction = OMCI_PTR_DIR_NONE;
+        out[n].source_attr = 4;
+        n++;
+    }
+    if (raw_attrs[4] != OMCI_RAW_UNSET && !omci_pointer_is_null(raw_attrs[4])) {
+        out[n].target_me_class = 157;
+        out[n].target_instance = (guint16) raw_attrs[4];
+        out[n].explicit_pointer = TRUE;
+        out[n].direction = OMCI_PTR_DIR_NONE;
+        out[n].source_attr = 5;
+        n++;
+    }
+    return n;
 }

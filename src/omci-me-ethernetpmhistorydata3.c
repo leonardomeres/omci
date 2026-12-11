@@ -7,6 +7,8 @@
 
 void omci_me_ethernetpmhistorydata3_register(int proto_omci);
 const omci_attribute_t *omci_me_ethernetpmhistorydata3_attributes(void);
+guint omci_me_ethernetpmhistorydata3_resolve_pointer(const guint32 raw_attrs[16],
+                                                      omci_pointer_t out[OMCI_MAX_POINTERS_PER_ME]);
 
 static int hf_ethernetpmhistorydata3_interval_end_time = -1;
 static int hf_ethernetpmhistorydata3_threshold_data_id = -1;
@@ -105,4 +107,20 @@ omci_me_ethernetpmhistorydata3_register(int proto_omci)
     };
 
     proto_register_field_array(proto_omci, hf, array_length(hf));
+}
+
+/* Attribute 2 (Threshold data id) -> Threshold Data 1 (273). Mirrors
+ * omci_tools' DissectEthernetPMHistoryData3. */
+guint
+omci_me_ethernetpmhistorydata3_resolve_pointer(const guint32 raw_attrs[16], omci_pointer_t out[OMCI_MAX_POINTERS_PER_ME])
+{
+    if (raw_attrs[1] == OMCI_RAW_UNSET || omci_pointer_is_null(raw_attrs[1]))
+        return 0;
+
+    out[0].target_me_class = 273;
+    out[0].target_instance = (guint16) raw_attrs[1];
+    out[0].explicit_pointer = TRUE;
+    out[0].direction = OMCI_PTR_DIR_NONE;
+    out[0].source_attr = 2;
+    return 1;
 }

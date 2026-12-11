@@ -6,6 +6,8 @@
 #include "omci-me.h"
 
 void omci_me_voipconfigdata_register(int proto_omci);
+guint omci_me_voipconfigdata_resolve_pointer(const guint32 raw_attrs[16],
+                                              omci_pointer_t out[OMCI_MAX_POINTERS_PER_ME]);
 const omci_attribute_t *omci_me_voipconfigdata_attributes(void);
 
 static int hf_voipconfigdata_available_signalling_protocols = -1;
@@ -152,4 +154,20 @@ omci_me_voipconfigdata_register(int proto_omci)
     };
 
     proto_register_field_array(proto_omci, hf, array_length(hf));
+}
+
+/* Attribute 5 (Retrieve profile pointer) -> Network address (137). Mirrors
+ * omci_tools' DissectVoipConfigData. */
+guint
+omci_me_voipconfigdata_resolve_pointer(const guint32 raw_attrs[16], omci_pointer_t out[OMCI_MAX_POINTERS_PER_ME])
+{
+    if (raw_attrs[4] == OMCI_RAW_UNSET || omci_pointer_is_null(raw_attrs[4]))
+        return 0;
+
+    out[0].target_me_class = 137;
+    out[0].target_instance = (guint16) raw_attrs[4];
+    out[0].explicit_pointer = TRUE;
+    out[0].direction = OMCI_PTR_DIR_NONE;
+    out[0].source_attr = 5;
+    return 1;
 }

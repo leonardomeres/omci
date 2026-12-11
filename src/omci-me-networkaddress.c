@@ -6,6 +6,8 @@
 #include "omci-me.h"
 
 void omci_me_networkaddress_register(int proto_omci);
+guint omci_me_networkaddress_resolve_pointer(const guint32 raw_attrs[16],
+                                              omci_pointer_t out[OMCI_MAX_POINTERS_PER_ME]);
 const omci_attribute_t *omci_me_networkaddress_attributes(void);
 
 static int hf_networkaddress_security_pointer = -1;
@@ -63,4 +65,31 @@ omci_me_networkaddress_register(int proto_omci)
     };
 
     proto_register_field_array(proto_omci, hf, array_length(hf));
+}
+
+/* Attribute 1 (Security pointer) -> Authentication Security Method (148);
+ * attribute 2 (String pointer) -> Large String (157). Mirrors omci_tools'
+ * DissectNetworkAddress. */
+guint
+omci_me_networkaddress_resolve_pointer(const guint32 raw_attrs[16], omci_pointer_t out[OMCI_MAX_POINTERS_PER_ME])
+{
+    guint n = 0;
+
+    if (raw_attrs[0] != OMCI_RAW_UNSET && !omci_pointer_is_null(raw_attrs[0])) {
+        out[n].target_me_class = 148;
+        out[n].target_instance = (guint16) raw_attrs[0];
+        out[n].explicit_pointer = TRUE;
+        out[n].direction = OMCI_PTR_DIR_NONE;
+        out[n].source_attr = 1;
+        n++;
+    }
+    if (raw_attrs[1] != OMCI_RAW_UNSET && !omci_pointer_is_null(raw_attrs[1])) {
+        out[n].target_me_class = 157;
+        out[n].target_instance = (guint16) raw_attrs[1];
+        out[n].explicit_pointer = TRUE;
+        out[n].direction = OMCI_PTR_DIR_NONE;
+        out[n].source_attr = 2;
+        n++;
+    }
+    return n;
 }

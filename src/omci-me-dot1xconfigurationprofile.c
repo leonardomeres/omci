@@ -7,6 +7,8 @@
 #include <epan/to_str.h>
 
 void omci_me_dot1xconfigurationprofile_register(int proto_omci);
+guint omci_me_dot1xconfigurationprofile_resolve_pointer(const guint32 raw_attrs[16],
+                                                         omci_pointer_t out[OMCI_MAX_POINTERS_PER_ME]);
 const omci_attribute_t *omci_me_dot1xconfigurationprofile_attributes(void);
 
 static int hf_dot1xconfigurationprofile_circuit_id_prefix = -1;
@@ -108,4 +110,28 @@ omci_me_dot1xconfigurationprofile_register(int proto_omci)
     };
 
     proto_register_field_array(proto_omci, hf, array_length(hf));
+}
+
+/* Attributes 1, 3, 5, 7 (authentication/CID string pointers) -> Large
+ * string (157), each independently. Mirrors omci_tools'
+ * DissectDot1xConfigProfile. */
+guint
+omci_me_dot1xconfigurationprofile_resolve_pointer(const guint32 raw_attrs[16], omci_pointer_t out[OMCI_MAX_POINTERS_PER_ME])
+{
+    guint n = 0;
+    static const guint string_attrs[] = { 1, 3, 5, 7 };
+    guint i;
+
+    for (i = 0; i < G_N_ELEMENTS(string_attrs); i++) {
+        guint idx = string_attrs[i] - 1;
+        if (raw_attrs[idx] != OMCI_RAW_UNSET && !omci_pointer_is_null(raw_attrs[idx])) {
+            out[n].target_me_class = 157;
+            out[n].target_instance = (guint16) raw_attrs[idx];
+            out[n].explicit_pointer = TRUE;
+            out[n].direction = OMCI_PTR_DIR_NONE;
+            out[n].source_attr = (guint8) string_attrs[i];
+            n++;
+        }
+    }
+    return n;
 }

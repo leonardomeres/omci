@@ -7,6 +7,8 @@
 #include <epan/to_str.h>
 
 void omci_me_sipagentconfigdata_register(int proto_omci);
+guint omci_me_sipagentconfigdata_resolve_pointer(const guint32 raw_attrs[16],
+                                                  omci_pointer_t out[OMCI_MAX_POINTERS_PER_ME]);
 const omci_attribute_t *omci_me_sipagentconfigdata_attributes(void);
 
 static int hf_sipagentconfigdata_proxy_server_address_pointer = -1;
@@ -205,4 +207,67 @@ omci_me_sipagentconfigdata_register(int proto_omci)
     };
 
     proto_register_field_array(proto_omci, hf, array_length(hf));
+}
+
+/* Attribute 1 (Proxy server address pointer) -> Large string (157);
+ * attribute 2 (Registrar) -> Large string (157); attribute 5 (Outbound
+ * proxy) -> TCP/UDP config data (136); attribute 8 (Mediation role
+ * details) -> Large string (157); attribute 10 (Call-logging-server
+ * pointer) -> Network address (137); attribute 15 (Redundant SIP agent
+ * pointer) -> SIP agent config data (150, i.e. itself). Mirrors
+ * omci_tools' DissectSipAgentConfigData. */
+guint
+omci_me_sipagentconfigdata_resolve_pointer(const guint32 raw_attrs[16], omci_pointer_t out[OMCI_MAX_POINTERS_PER_ME])
+{
+    guint n = 0;
+
+    if (raw_attrs[0] != OMCI_RAW_UNSET && !omci_pointer_is_null(raw_attrs[0])) {
+        out[n].target_me_class = 157;
+        out[n].target_instance = (guint16) raw_attrs[0];
+        out[n].explicit_pointer = TRUE;
+        out[n].direction = OMCI_PTR_DIR_NONE;
+        out[n].source_attr = 1;
+        n++;
+    }
+    if (raw_attrs[1] != OMCI_RAW_UNSET && !omci_pointer_is_null(raw_attrs[1])) {
+        out[n].target_me_class = 157;
+        out[n].target_instance = (guint16) raw_attrs[1];
+        out[n].explicit_pointer = TRUE;
+        out[n].direction = OMCI_PTR_DIR_NONE;
+        out[n].source_attr = 2;
+        n++;
+    }
+    if (raw_attrs[4] != OMCI_RAW_UNSET && !omci_pointer_is_null(raw_attrs[4])) {
+        out[n].target_me_class = 136;
+        out[n].target_instance = (guint16) raw_attrs[4];
+        out[n].explicit_pointer = TRUE;
+        out[n].direction = OMCI_PTR_DIR_NONE;
+        out[n].source_attr = 5;
+        n++;
+    }
+    if (raw_attrs[7] != OMCI_RAW_UNSET && !omci_pointer_is_null(raw_attrs[7])) {
+        out[n].target_me_class = 157;
+        out[n].target_instance = (guint16) raw_attrs[7];
+        out[n].explicit_pointer = TRUE;
+        out[n].direction = OMCI_PTR_DIR_NONE;
+        out[n].source_attr = 8;
+        n++;
+    }
+    if (raw_attrs[9] != OMCI_RAW_UNSET && !omci_pointer_is_null(raw_attrs[9])) {
+        out[n].target_me_class = 137;
+        out[n].target_instance = (guint16) raw_attrs[9];
+        out[n].explicit_pointer = TRUE;
+        out[n].direction = OMCI_PTR_DIR_NONE;
+        out[n].source_attr = 10;
+        n++;
+    }
+    if (raw_attrs[14] != OMCI_RAW_UNSET && !omci_pointer_is_null(raw_attrs[14])) {
+        out[n].target_me_class = 150;
+        out[n].target_instance = (guint16) raw_attrs[14];
+        out[n].explicit_pointer = TRUE;
+        out[n].direction = OMCI_PTR_DIR_NONE;
+        out[n].source_attr = 15;
+        n++;
+    }
+    return n;
 }

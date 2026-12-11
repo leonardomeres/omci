@@ -7,6 +7,8 @@
 #include "omci-me.h"
 
 void omci_me_multicastsubscriberconfiginfo_register(int proto_omci);
+guint omci_me_multicastsubscriberconfiginfo_resolve_pointer(const guint32 raw_attrs[16],
+                                                             omci_pointer_t out[OMCI_MAX_POINTERS_PER_ME]);
 const omci_attribute_t *omci_me_multicastsubscriberconfiginfo_attributes(void);
 
 static int hf_multicastsubscriberconfiginfo_me_type = -1;
@@ -203,4 +205,26 @@ omci_me_multicastsubscriberconfiginfo_register(int proto_omci)
     };
 
     proto_register_field_array(proto_omci, hf, array_length(hf));
+}
+
+/* Attribute 2 (Multicast operations profile pointer) -> Multicast
+ * operations profile (309). Mirrors omci_tools'
+ * DissectMulticastSubscriberConfigInfo - except attribute 1's own
+ * same-instance-number pointer (to MAC Bridge Port Config Data or the
+ * 802.1p Mapper Service Profile, picked by attribute 1's own type-selector
+ * value), which has no separate attribute value to resolve as a target
+ * *instance* and is synthesized centrally instead (see
+ * omci-relationship.c, the class 310/311 special case). */
+guint
+omci_me_multicastsubscriberconfiginfo_resolve_pointer(const guint32 raw_attrs[16], omci_pointer_t out[OMCI_MAX_POINTERS_PER_ME])
+{
+    if (raw_attrs[1] == OMCI_RAW_UNSET || omci_pointer_is_null(raw_attrs[1]))
+        return 0;
+
+    out[0].target_me_class = 309;
+    out[0].target_instance = (guint16) raw_attrs[1];
+    out[0].explicit_pointer = TRUE;
+    out[0].direction = OMCI_PTR_DIR_NONE;
+    out[0].source_attr = 2;
+    return 1;
 }
