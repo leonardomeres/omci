@@ -7,6 +7,12 @@
 void omci_me_tcont_register(int proto_omci);
 const omci_attribute_t *omci_me_tcont_attributes(void);
 
+/* Used by omci-svg.c's add_special_content to show the same decoded
+ * Policy text the Wireshark tree shows via hf_tcont_policy's
+ * value_string, without exposing that static table itself. "?" for an
+ * unset or out-of-range raw value. */
+const char *omci_me_tcont_policy_str(guint32 raw);
+
 static int hf_tcont_alloc_id = -1;
 static int hf_tcont_deprecated = -1;
 static int hf_tcont_policy = -1;
@@ -17,6 +23,14 @@ static const value_string tcont_policy[] = {
     { 2, "WRR - Weighted round robin" },
     { 0, NULL }
 };
+
+const char *
+omci_me_tcont_policy_str(guint32 raw)
+{
+    if (raw == OMCI_RAW_UNSET)
+        return "?";
+    return val_to_str_const((guint8) raw, tcont_policy, "?");
+}
 
 static const omci_attribute_t tcont_attrs[16] = {
     { &hf_tcont_alloc_id,   2, NULL },

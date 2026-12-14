@@ -18,6 +18,20 @@
 typedef proto_item *(*omci_attr_formatter_t)(proto_tree *tree, tvbuff_t *tvb, packet_info *pinfo,
                                               guint32 offset, guint16 length, int hf_attr);
 
+/* Optional, parallel to `formatter`: for an attribute too wide for the
+ * relationship tap's plain guint32 scalar capture (read_raw_attr_value in
+ * packet-omci.c only handles lengths 1-4) - a list or table attribute -
+ * but still wanted by the SVG relationship diagram's per-class content
+ * lines (see omci-svg.c's add_special_content). Returns the same decoded
+ * text the Wireshark tree already shows via `formatter` (e.g. one "Entry
+ * N: ..." line per entry, newline-separated), allocated from pinfo->pool
+ * so it only needs to outlive this one packet's dissection; the
+ * relationship tap (omci-relationship.c) copies anything it wants to
+ * keep into wmem_file_scope() itself. NULL for every attribute that
+ * doesn't need this. */
+typedef gchar *(*omci_attr_text_capture_t)(tvbuff_t *tvb, packet_info *pinfo,
+                                            guint32 offset, guint16 length);
+
 typedef struct {
     int *hf;                         /* &hf_xxx; read *after* proto_register_field_array
                                        * has filled it in, never captured by value */
@@ -26,6 +40,8 @@ typedef struct {
     gboolean set_by_create;          /* TRUE if a Create request carries this attribute;
                                        * omitted (FALSE) entries default from zero-init,
                                        * so existing tables need no change to add this. */
+    omci_attr_text_capture_t raw_text_capture; /* optional; omitted (NULL) entries default
+                                                 * from zero-init, same as set_by_create above. */
 } omci_attribute_t;
 
 /* Pointer/relationship support, used by the OMCI relationship diagram

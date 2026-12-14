@@ -10,6 +10,32 @@ const omci_attribute_t *omci_me_evtocd_attributes(void);
 guint omci_me_evtocd_resolve_pointer(const guint32 raw_attrs[16],
                                      omci_pointer_t out[OMCI_MAX_POINTERS_PER_ME]);
 
+/* Used by omci-svg.c's add_special_content for the Input/Output TPID and
+ * Downstream mode lines, matching the Wireshark tree's own formatting
+ * (fmt_evtocd_tpid's "0x%04X" and hf_evtocd_downstream_mode's
+ * value_string respectively) without exposing fmt_evtocd_tpid or the
+ * static evtocd_downstream_mode table themselves. "?" for an unset (or,
+ * for the mode, out-of-range) raw value. Caller g_free()s the TPID
+ * string, same convention as omci-svg.c's own format_attr(). */
+char *omci_me_evtocd_tpid_str(guint32 raw);
+const char *omci_me_evtocd_downstream_mode_str(guint32 raw);
+
+/* Used by omci-relationship.c, which accumulates attribute 6's (Received
+ * frame VLAN tag oper table) rows across every Set an EVTOCD instance
+ * receives (one row per Set; see its omci_evtocd_rule_t and the
+ * comment on capture_evtocd_vlan_tag_oper_table below for why the rows
+ * arrive there hex-encoded rather than pre-decoded): decodes one 16-byte
+ * row (G.988 clause 9.3.11; same bit layout fmt_evtocd_vlan_tag_oper_table
+ * below uses for the Wireshark tree) into its 15 fields, written to
+ * out[0..14] in this fixed order - Filter Outer Priority, Filter Outer
+ * VID, Filter Outer TPID/DEI, Filter Inner Priority, Filter Inner VID,
+ * Filter Inner TPID/DEI, Filter Ethertype, Filter Extended Criteria,
+ * Treatment Tags to Remove, Treatment Outer Priority, Treatment Outer
+ * VID, Treatment Outer TPID/DEI, Treatment Inner Priority, Treatment
+ * Inner VID, Treatment Inner TPID/DEI - matching
+ * omci_tools' definition.AtributeListEVTOCD field order exactly. */
+void omci_me_evtocd_decode_rule_bits(const guint8 data[16], guint16 out[15]);
+
 static int hf_evtocd_association_type = -1;
 static int hf_evtocd_received_frame_vlan_tagging_operation_table_max_size = -1;
 static int hf_evtocd_input_tpid = -1;
@@ -126,10 +152,33 @@ evtocd_get_bits(const guint8 *data, int bit_offset, int bit_length)
  *
  * Go's own dissectVlanTaggingOperationTable() only populates an internal
  * struct used for other bookkeeping and always returns "" as its display
- * text - not reproduced here (would be useless); this instead decodes the
- * real G.988 field layout, verified bit-for-bit against
- * definition.ReceivedFramefields and its padding rules (128 bits total,
- * matching the declared 16-byte attribute length exactly). */
+ * text for the Wireshark-tree-equivalent formatting below; the relationship
+ * diagram box instead accumulates these rows per instance across every Set
+ * and renders them through its own ported rule-text logic (see
+ * omci-relationship.c and omci-svg.c's add_special_content). Both this
+ * formatter and that accumulation share the one decode below, verified
+ * bit-for-bit against definition.ReceivedFramefields and its padding rules
+ * (128 bits total, matching the declared 16-byte attribute length exactly). */
+void
+omci_me_evtocd_decode_rule_bits(const guint8 data[16], guint16 out[15])
+{
+    out[0]  = (guint16) evtocd_get_bits(data, 0, 4);    /* Filter Outer Priority */
+    out[1]  = (guint16) evtocd_get_bits(data, 4, 13);   /* Filter Outer VID */
+    out[2]  = (guint16) evtocd_get_bits(data, 17, 3);   /* Filter Outer TPID/DEI */
+    out[3]  = (guint16) evtocd_get_bits(data, 32, 4);   /* Filter Inner Priority */
+    out[4]  = (guint16) evtocd_get_bits(data, 36, 13);  /* Filter Inner VID */
+    out[5]  = (guint16) evtocd_get_bits(data, 49, 3);   /* Filter Inner TPID/DEI */
+    out[6]  = (guint16) evtocd_get_bits(data, 52, 4);   /* Filter Ethertype */
+    out[7]  = (guint16) evtocd_get_bits(data, 56, 8);   /* Filter Extended Criteria */
+    out[8]  = (guint16) evtocd_get_bits(data, 64, 2);   /* Treatment Tags to Remove */
+    out[9]  = (guint16) evtocd_get_bits(data, 76, 4);   /* Treatment Outer Priority */
+    out[10] = (guint16) evtocd_get_bits(data, 80, 13);  /* Treatment Outer VID */
+    out[11] = (guint16) evtocd_get_bits(data, 93, 3);   /* Treatment Outer TPID/DEI */
+    out[12] = (guint16) evtocd_get_bits(data, 108, 4);  /* Treatment Inner Priority */
+    out[13] = (guint16) evtocd_get_bits(data, 112, 13); /* Treatment Inner VID */
+    out[14] = (guint16) evtocd_get_bits(data, 125, 3);  /* Treatment Inner TPID/DEI */
+}
+
 static proto_item *
 fmt_evtocd_vlan_tag_oper_table(proto_tree *tree, tvbuff_t *tvb, packet_info *pinfo _U_,
                                 guint32 offset, guint16 length, int hf_attr)
@@ -137,46 +186,58 @@ fmt_evtocd_vlan_tag_oper_table(proto_tree *tree, tvbuff_t *tvb, packet_info *pin
     proto_item *item;
     proto_tree *subtree;
     guint8 data[16];
+    guint16 fields[15];
+    static const int *hf_by_index[15] = {
+        &hf_evtocd_vtot_filter_outer_priority,    &hf_evtocd_vtot_filter_outer_vid,
+        &hf_evtocd_vtot_filter_outer_tpid_dei,    &hf_evtocd_vtot_filter_inner_priority,
+        &hf_evtocd_vtot_filter_inner_vid,         &hf_evtocd_vtot_filter_inner_tpid_dei,
+        &hf_evtocd_vtot_filter_ethertype,         &hf_evtocd_vtot_filter_extended_criteria,
+        &hf_evtocd_vtot_treatment_tags_to_remove, &hf_evtocd_vtot_treatment_outer_priority,
+        &hf_evtocd_vtot_treatment_outer_vid,      &hf_evtocd_vtot_treatment_outer_tpid_dei,
+        &hf_evtocd_vtot_treatment_inner_priority, &hf_evtocd_vtot_treatment_inner_vid,
+        &hf_evtocd_vtot_treatment_inner_tpid_dei,
+    };
+    int i;
 
     item = proto_tree_add_item(tree, hf_attr, tvb, offset, length, ENC_NA);
     subtree = proto_item_add_subtree(item, ett_evtocd_vlan_tag_oper_table);
     tvb_memcpy(tvb, data, offset, 16);
+    omci_me_evtocd_decode_rule_bits(data, fields);
 
-    /* Each sub-field below is a non-byte-aligned bit slice of the 16-byte
+    /* Each sub-field is a non-byte-aligned bit slice of the 16-byte
      * attribute (see the layout table above), so every row is tied to the
      * full attribute's byte range rather than its own precise bit range. */
-    proto_tree_add_uint(subtree, hf_evtocd_vtot_filter_outer_priority, tvb, offset, length,
-                         evtocd_get_bits(data, 0, 4));
-    proto_tree_add_uint(subtree, hf_evtocd_vtot_filter_outer_vid, tvb, offset, length,
-                         evtocd_get_bits(data, 4, 13));
-    proto_tree_add_uint(subtree, hf_evtocd_vtot_filter_outer_tpid_dei, tvb, offset, length,
-                         evtocd_get_bits(data, 17, 3));
-    proto_tree_add_uint(subtree, hf_evtocd_vtot_filter_inner_priority, tvb, offset, length,
-                         evtocd_get_bits(data, 32, 4));
-    proto_tree_add_uint(subtree, hf_evtocd_vtot_filter_inner_vid, tvb, offset, length,
-                         evtocd_get_bits(data, 36, 13));
-    proto_tree_add_uint(subtree, hf_evtocd_vtot_filter_inner_tpid_dei, tvb, offset, length,
-                         evtocd_get_bits(data, 49, 3));
-    proto_tree_add_uint(subtree, hf_evtocd_vtot_filter_ethertype, tvb, offset, length,
-                         evtocd_get_bits(data, 52, 4));
-    proto_tree_add_uint(subtree, hf_evtocd_vtot_filter_extended_criteria, tvb, offset, length,
-                         evtocd_get_bits(data, 56, 8));
-    proto_tree_add_uint(subtree, hf_evtocd_vtot_treatment_tags_to_remove, tvb, offset, length,
-                         evtocd_get_bits(data, 64, 2));
-    proto_tree_add_uint(subtree, hf_evtocd_vtot_treatment_outer_priority, tvb, offset, length,
-                         evtocd_get_bits(data, 76, 4));
-    proto_tree_add_uint(subtree, hf_evtocd_vtot_treatment_outer_vid, tvb, offset, length,
-                         evtocd_get_bits(data, 80, 13));
-    proto_tree_add_uint(subtree, hf_evtocd_vtot_treatment_outer_tpid_dei, tvb, offset, length,
-                         evtocd_get_bits(data, 93, 3));
-    proto_tree_add_uint(subtree, hf_evtocd_vtot_treatment_inner_priority, tvb, offset, length,
-                         evtocd_get_bits(data, 108, 4));
-    proto_tree_add_uint(subtree, hf_evtocd_vtot_treatment_inner_vid, tvb, offset, length,
-                         evtocd_get_bits(data, 112, 13));
-    proto_tree_add_uint(subtree, hf_evtocd_vtot_treatment_inner_tpid_dei, tvb, offset, length,
-                         evtocd_get_bits(data, 125, 3));
+    for (i = 0; i < 15; i++)
+        proto_tree_add_uint(subtree, *hf_by_index[i], tvb, offset, length, fields[i]);
 
     return item;
+}
+
+/* omci_attr_text_capture_t for the SVG relationship diagram: hex-encodes
+ * the row's raw 16 bytes rather than its decoded fields. The decode
+ * happens exactly once, in omci-relationship.c via
+ * omci_me_evtocd_decode_rule_bits above, once the row has survived the
+ * trip through the generic raw_text[16] snapshot - a plain NUL-terminated
+ * string, which the raw bytes themselves are not: nearly every real row
+ * contains an embedded zero byte (e.g. any field that happens to decode to
+ * 0) that would silently truncate it. */
+static gchar *
+capture_evtocd_vlan_tag_oper_table(tvbuff_t *tvb, packet_info *pinfo, guint32 offset, guint16 length)
+{
+    static const char hex_digits[] = "0123456789abcdef";
+    guint8 data[16];
+    char hex[33];
+    int i;
+
+    if (length < 16)
+        return NULL;
+    tvb_memcpy(tvb, data, offset, 16);
+    for (i = 0; i < 16; i++) {
+        hex[i * 2]     = hex_digits[data[i] >> 4];
+        hex[i * 2 + 1] = hex_digits[data[i] & 0x0F];
+    }
+    hex[32] = '\0';
+    return wmem_strdup(pinfo->pool, hex);
 }
 
 /* Attribute 8 (DSCP to P-bit mapping): same 24-byte, 64x3-bit LSB-first
@@ -209,13 +270,30 @@ fmt_evtocd_dscp_to_pbit_mapping(proto_tree *tree, tvbuff_t *tvb, packet_info *pi
     return item;
 }
 
+char *
+omci_me_evtocd_tpid_str(guint32 raw)
+{
+    if (raw == OMCI_RAW_UNSET)
+        return g_strdup("?");
+    return g_strdup_printf("0x%04X", raw);
+}
+
+const char *
+omci_me_evtocd_downstream_mode_str(guint32 raw)
+{
+    if (raw == OMCI_RAW_UNSET)
+        return "?";
+    return val_to_str_const((guint8) raw, evtocd_downstream_mode, "?");
+}
+
 static const omci_attribute_t evtocd_attrs[16] = {
     { &hf_evtocd_association_type,                                    1, NULL, TRUE },
     { &hf_evtocd_received_frame_vlan_tagging_operation_table_max_size, 2, NULL },
     { &hf_evtocd_input_tpid,                                          2, fmt_evtocd_tpid },
     { &hf_evtocd_output_tpid,                                         2, fmt_evtocd_tpid },
     { &hf_evtocd_downstream_mode,                                     1, NULL },
-    { &hf_evtocd_received_frame_vlan_tag_oper_table,                 16, fmt_evtocd_vlan_tag_oper_table },
+    { &hf_evtocd_received_frame_vlan_tag_oper_table,                 16, fmt_evtocd_vlan_tag_oper_table,
+      FALSE, capture_evtocd_vlan_tag_oper_table },
     { &hf_evtocd_associated_me_pointer,                               2, NULL, TRUE },
     { &hf_evtocd_dscp_to_pbit_mapping,                               24, fmt_evtocd_dscp_to_pbit_mapping },
     { &hf_evtocd_enhanced_mode,                                       1, NULL },

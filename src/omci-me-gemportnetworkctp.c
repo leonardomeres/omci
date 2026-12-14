@@ -10,6 +10,12 @@ const omci_attribute_t *omci_me_gemportnetworkctp_attributes(void);
 guint omci_me_gemportnetworkctp_resolve_pointer(const guint32 raw_attrs[16],
                                                  omci_pointer_t out[OMCI_MAX_POINTERS_PER_ME]);
 
+/* Used by omci-svg.c's add_special_content to show the same decoded
+ * Direction text the Wireshark tree shows via hf_gemportnetworkctp_direction's
+ * value_string, without exposing that static table itself. "?" for an
+ * unset or out-of-range raw value. */
+const char *omci_me_gemportnetworkctp_direction_str(guint32 raw);
+
 static int hf_gemportnetworkctp_port_id_value = -1;
 static int hf_gemportnetworkctp_tcont_pointer = -1;
 static int hf_gemportnetworkctp_direction = -1;
@@ -49,6 +55,14 @@ static const value_string gemportnetworkctp_encryption_state[] = {
     { 31, "AES-128, AES-256, SM4(-128), Camellia-128, and Camellia-256 payload encryption supported" },
     { 0, NULL }
 };
+
+const char *
+omci_me_gemportnetworkctp_direction_str(guint32 raw)
+{
+    if (raw == OMCI_RAW_UNSET)
+        return "?";
+    return val_to_str_const((guint8) raw, gemportnetworkctp_direction, "?");
+}
 
 /* Attribute 7 (Priority queue pointer for downstream): 0xFFFF is a valid
  * "no pointer" sentinel and is shown plain, like every other value. */

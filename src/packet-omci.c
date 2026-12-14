@@ -672,7 +672,7 @@ static void
 dissect_omci_attribute_mask(tvbuff_t *tvb, packet_info *pinfo, proto_tree *tree,
                              guint32 offset, guint32 limit, guint16 mask,
                              const omci_attribute_t *attrs, gboolean show_values,
-                             guint32 raw_out[16])
+                             guint32 raw_out[16], gchar *raw_text_out[16])
 {
     int i;
 
@@ -695,6 +695,8 @@ dissect_omci_attribute_mask(tvbuff_t *tvb, packet_info *pinfo, proto_tree *tree,
 
         if (raw_out != NULL)
             raw_out[i] = read_raw_attr_value(tvb, offset, length);
+        if (raw_text_out != NULL && attrs[i].raw_text_capture != NULL)
+            raw_text_out[i] = attrs[i].raw_text_capture(tvb, pinfo, offset, length);
 
         if (attrs[i].formatter) {
             item = attrs[i].formatter(tree, tvb, pinfo, offset, length, *attrs[i].hf);
@@ -718,7 +720,7 @@ dissect_omci_attribute_mask(tvbuff_t *tvb, packet_info *pinfo, proto_tree *tree,
 static void
 dissect_omci_attribute_create_list(tvbuff_t *tvb, packet_info *pinfo, proto_tree *tree,
                                     guint32 offset, guint32 limit, const omci_attribute_t *attrs,
-                                    guint32 raw_out[16])
+                                    guint32 raw_out[16], gchar *raw_text_out[16])
 {
     int i;
 
@@ -735,6 +737,8 @@ dissect_omci_attribute_create_list(tvbuff_t *tvb, packet_info *pinfo, proto_tree
 
         if (raw_out != NULL)
             raw_out[i] = read_raw_attr_value(tvb, offset, length);
+        if (raw_text_out != NULL && attrs[i].raw_text_capture != NULL)
+            raw_text_out[i] = attrs[i].raw_text_capture(tvb, pinfo, offset, length);
 
         if (attrs[i].formatter) {
             item = attrs[i].formatter(tree, tvb, pinfo, offset, length, *attrs[i].hf);
@@ -1065,12 +1069,15 @@ dissect_omci(tvbuff_t *tvb, packet_info *pinfo, proto_tree *tree, void *data _U_
             gboolean have_mask = FALSE;
             gboolean show_values = TRUE;
             guint32 raw_attrs[16];
+            gchar  *raw_text[16];
             int ri;
             omci_pointer_resolver_t resolver;
             omci_relationship_tap_data_t tap_data;
 
-            for (ri = 0; ri < 16; ri++)
+            for (ri = 0; ri < 16; ri++) {
                 raw_attrs[ri] = OMCI_RAW_UNSET;
+                raw_text[ri] = NULL;
+            }
 
             if (msg_type == OMCI_MT_SET && ak == 0) {
                 mask_offset = 0; have_mask = TRUE; show_values = TRUE;
@@ -1088,10 +1095,12 @@ dissect_omci(tvbuff_t *tvb, packet_info *pinfo, proto_tree *tree, void *data _U_
 
                 proto_tree_add_item(content_tree, hf_omci_attr_mask, tvb, mask_abs_offset, 2, ENC_BIG_ENDIAN);
                 dissect_omci_attribute_mask(tvb, pinfo, content_tree, mask_abs_offset + 2, content_end,
-                                             mask, attrs, show_values, show_values ? raw_attrs : NULL);
+                                             mask, attrs, show_values,
+                                             show_values ? raw_attrs : NULL,
+                                             show_values ? raw_text : NULL);
             } else if (msg_type == OMCI_MT_CREATE && ak == 0) {
                 dissect_omci_attribute_create_list(tvb, pinfo, content_tree, content_start, content_end,
-                                                    attrs, raw_attrs);
+                                                    attrs, raw_attrs, raw_text);
             }
 
             /* Feed the relationship diagram's data layer (omci-relationship.c):
@@ -1107,6 +1116,7 @@ dissect_omci(tvbuff_t *tvb, packet_info *pinfo, proto_tree *tree, void *data _U_
             resolver = find_me_pointer_resolver(effective_me_class);
             tap_data.pointer_count = resolver ? resolver(raw_attrs, tap_data.pointers) : 0;
             memcpy(tap_data.raw_attrs, raw_attrs, sizeof(raw_attrs));
+            memcpy(tap_data.raw_text, raw_text, sizeof(raw_text));
             omci_relationship_queue(pinfo, &tap_data);
         }
 
