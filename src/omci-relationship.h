@@ -25,6 +25,32 @@ typedef enum {
     OMCI_CREATED_BY_BOTH
 } omci_created_by_t;
 
+/* One decoded row of EVTOCD's (class 171) "Received frame VLAN tagging
+ * operation table" attribute (G.988 clause 9.3.11) - named and ordered
+ * exactly like omci_tools' definition.AtributeListEVTOCD, and filled from
+ * omci_me_evtocd_decode_rule_bits()'s fixed field order (see
+ * omci-me-evtocd.c), so the rule-list accumulation (omci-relationship.c)
+ * and rule-text logic ported from RelationshipDiagram_BuildClasses
+ * (omci-svg.c) both stay a direct, checkable translation of the Go
+ * tool's. */
+typedef struct {
+    guint16 filter_outer_priority;
+    guint16 filter_outer_vid;
+    guint16 filter_outer_tpid_dei;
+    guint16 filter_inner_priority;
+    guint16 filter_inner_vid;
+    guint16 filter_inner_tpid_dei;
+    guint16 filter_ethertype;
+    guint16 filter_extended_criteria;
+    guint16 treatment_tags_to_remove;
+    guint16 treatment_outer_priority;
+    guint16 treatment_outer_vid;
+    guint16 treatment_outer_tpid_dei;
+    guint16 treatment_inner_priority;
+    guint16 treatment_inner_vid;
+    guint16 treatment_inner_tpid_dei;
+} omci_evtocd_rule_t;
+
 /* One message's worth of relationship-relevant data, queued once per
  * packet from dissect_omci() for any ME class with a known attribute
  * table. */
@@ -37,6 +63,8 @@ typedef struct {
     guint   pointer_count;
     omci_pointer_t pointers[OMCI_MAX_POINTERS_PER_ME];
     guint32 raw_attrs[16]; /* this message's attribute snapshot, OMCI_RAW_UNSET where unread */
+    gchar  *raw_text[16];  /* this message's omci_attr_text_capture_t snapshot (see omci-me.h),
+                             * NULL where unread or the attribute has none; pinfo->pool-owned */
 } omci_relationship_tap_data_t;
 
 /* One tracked ME instance, accumulated across every message that touches
@@ -53,6 +81,19 @@ typedef struct {
      * lines (e.g. EVTOCD's TPIDs) - the plain-scalar subset of what
      * omci_tools shows in its box layouts. */
     guint32 raw_attrs[16];
+    /* Latest known omci_attr_text_capture_t text for each attribute that
+     * has one, merged in the same way as raw_attrs above; NULL where
+     * never captured. wmem_file_scope-owned (see merge in
+     * relationship_packet_cb). */
+    gchar  *raw_text[16];
+    /* EVTOCD (class 171) only: every still-active rule row this instance
+     * has been Set, in arrival order - a wmem_list_t of
+     * wmem_new()'d omci_evtocd_rule_t*, added to or removed from on every
+     * Set that carries attribute 6 (see relationship_packet_cb's EVTOCD
+     * handling), matching omci_tools' per-instance rule LinkedList
+     * (AddToLinkedList/RemoveFromLinkedList) and its add-vs-delete-row
+     * convention. NULL until the first such Set arrives. */
+    wmem_list_t *evtocd_rules;
 } omci_me_instance_t;
 
 /* Called once from proto_register_omci(). */

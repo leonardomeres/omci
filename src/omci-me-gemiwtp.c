@@ -10,6 +10,12 @@ const omci_attribute_t *omci_me_gemiwtp_attributes(void);
 guint omci_me_gemiwtp_resolve_pointer(const guint32 raw_attrs[16],
                                       omci_pointer_t out[OMCI_MAX_POINTERS_PER_ME]);
 
+/* Used by omci-svg.c's add_special_content to show the same decoded
+ * Interworking option text the Wireshark tree shows via
+ * hf_gemiwtp_interworking_option's value_string, without exposing that
+ * static table itself. "?" for an unset or out-of-range raw value. */
+const char *omci_me_gemiwtp_interworking_option_str(guint32 raw);
+
 static int hf_gemiwtp_gem_port_network_ctp_connectivity_pointer = -1;
 static int hf_gemiwtp_interworking_option = -1;
 static int hf_gemiwtp_service_profile_pointer = -1;
@@ -43,6 +49,14 @@ static const value_string gemiwtp_gal_loopback[] = {
     { 1, "Loopback of downstream traffic after GAL" },
     { 0, NULL }
 };
+
+const char *
+omci_me_gemiwtp_interworking_option_str(guint32 raw)
+{
+    if (raw == OMCI_RAW_UNSET)
+        return "?";
+    return val_to_str_const((guint8) raw, gemiwtp_interworking_option, "?");
+}
 
 static const omci_attribute_t gemiwtp_attrs[16] = {
     { &hf_gemiwtp_gem_port_network_ctp_connectivity_pointer, 2, NULL, TRUE },

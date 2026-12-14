@@ -11,6 +11,13 @@ const omci_attribute_t *omci_me_multicastgemiwtp_attributes(void);
 guint omci_me_multicastgemiwtp_resolve_pointer(const guint32 raw_attrs[16],
                                                 omci_pointer_t out[OMCI_MAX_POINTERS_PER_ME]);
 
+/* Used by omci-svg.c's add_special_content to show the same decoded
+ * Interworking option text the Wireshark tree shows via
+ * hf_multicastgemiwtp_interworking_option's value_string, without
+ * exposing that static table itself. "?" for an unset or out-of-range
+ * raw value. */
+const char *omci_me_multicastgemiwtp_interworking_option_str(guint32 raw);
+
 static int hf_multicastgemiwtp_gem_port_network_ctp_connectivity_pointer = -1;
 static int hf_multicastgemiwtp_interworking_option = -1;
 static int hf_multicastgemiwtp_service_profile_pointer = -1;
@@ -36,6 +43,14 @@ static const value_string multicastgemiwtp_operational_state[] = {
     { 2, "Unknown" },
     { 0, NULL }
 };
+
+const char *
+omci_me_multicastgemiwtp_interworking_option_str(guint32 raw)
+{
+    if (raw == OMCI_RAW_UNSET)
+        return "?";
+    return val_to_str_const((guint8) raw, multicastgemiwtp_interworking_option, "?");
+}
 
 /* Attribute 9 (IPv4 multicast address table): 12 bytes, a single entry
  * (GEM Port ID(2), Secondary key(2), IPv4 range start(4), IPv4 range

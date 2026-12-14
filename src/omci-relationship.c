@@ -13,6 +13,12 @@
 #include <epan/wmem_scopes.h>
 #include <wsutil/wslog.h>
 
+/* From omci-me-evtocd.c: decodes one Received frame VLAN tag oper table
+ * row's raw 16 bytes into its 15 G.988 fields - see process_evtocd_rule()
+ * below, and that function's declare-at-point-of-use prototype comment in
+ * omci-me-evtocd.c for the field order. */
+void omci_me_evtocd_decode_rule_bits(const guint8 data[16], guint16 out[15]);
+
 static int omci_relationship_tap_id = -1;
 
 static wmem_map_t  *relationship_store = NULL; /* key: GUINT_TO_POINTER(class << 16 | instance) */
@@ -97,6 +103,128 @@ static const same_instance_rule_t same_instance_rules[] = {
     { 144, 53, FALSE }, /* RtpPMMonitorHistData -> PptpPotsUni */
     { 296, 11, TRUE  }, /* EthernetPMHistoryData3 -> PptpEthernetUni (omci_tools marks this one explicit, unlike the other PM history MEs above) */
 };
+
+/* Undoes capture_evtocd_vlan_tag_oper_table's hex encoding (see its
+ * comment in omci-me-evtocd.c for why the row travels as hex rather than
+ * raw bytes). Returns FALSE, leaving out untouched, if hex isn't exactly
+ * 32 valid hex digits - defensive only; the capture side always produces
+ * exactly that. */
+static gboolean
+hex_to_bytes16(const char *hex, guint8 out[16])
+{
+    int i;
+
+    if (strlen(hex) != 32)
+        return FALSE;
+    for (i = 0; i < 16; i++) {
+        int hi = g_ascii_xdigit_value(hex[i * 2]);
+        int lo = g_ascii_xdigit_value(hex[i * 2 + 1]);
+        if (hi < 0 || lo < 0)
+            return FALSE;
+        out[i] = (guint8) ((hi << 4) | lo);
+    }
+    return TRUE;
+}
+
+/* Direct port of omci_tools' compareAttributes(): identifies "the same
+ * rule" by its Filter* fields alone (the ones a Delete row and the Add row
+ * it deletes share), narrowed per tag type exactly as Go does - an
+ * Untagged rule (both Filter priorities 15) ignores VID/TPID entirely; a
+ * Single Tag rule (only Filter Outer Priority 15) still compares the
+ * *Outer* VID/TPID, matching Go's own (slightly surprising, but kept for
+ * parity) choice there rather than Inner. Symmetric in a/b, so either
+ * argument order gives the same answer. */
+static gboolean
+evtocd_rule_matches(const omci_evtocd_rule_t *a, const omci_evtocd_rule_t *b)
+{
+    if (a->filter_outer_priority == 15 && a->filter_inner_priority == 15 &&
+        a->filter_outer_priority == b->filter_outer_priority &&
+        a->filter_inner_priority == b->filter_inner_priority) {
+        return a->filter_ethertype == b->filter_ethertype &&
+               a->filter_extended_criteria == b->filter_extended_criteria;
+    }
+    if (a->filter_outer_priority == 15 && a->filter_outer_priority == b->filter_outer_priority) {
+        return a->filter_outer_vid == b->filter_outer_vid &&
+               a->filter_outer_tpid_dei == b->filter_outer_tpid_dei &&
+               a->filter_ethertype == b->filter_ethertype &&
+               a->filter_extended_criteria == b->filter_extended_criteria;
+    }
+    return a->filter_outer_priority == b->filter_outer_priority &&
+           a->filter_outer_vid == b->filter_outer_vid &&
+           a->filter_outer_tpid_dei == b->filter_outer_tpid_dei &&
+           a->filter_inner_priority == b->filter_inner_priority &&
+           a->filter_inner_vid == b->filter_inner_vid &&
+           a->filter_inner_tpid_dei == b->filter_inner_tpid_dei &&
+           a->filter_ethertype == b->filter_ethertype &&
+           a->filter_extended_criteria == b->filter_extended_criteria;
+}
+
+static gint
+evtocd_rule_compare_cb(gconstpointer a, gconstpointer b)
+{
+    return evtocd_rule_matches((const omci_evtocd_rule_t *) a, (const omci_evtocd_rule_t *) b) ? 0 : 1;
+}
+
+/* EVTOCD (class 171) accumulates attribute 6's rows across every Set an
+ * instance receives, one row per Set - matching omci_tools' DissectEVTOCD,
+ * which feeds each decoded row through AddToLinkedList or
+ * RemoveFromLinkedList depending on whether it is a delete row. G.988
+ * marks a row as deleting a previously configured rule (rather than
+ * configuring a new one) by setting its entire Treatment half - the row's
+ * last 8 raw bytes - to all 1s; the matching stored rule (by Filter* key,
+ * see evtocd_rule_matches) is then dropped instead of a new one being
+ * added. raw_hex is the row's 32-hex-char capture (see
+ * capture_evtocd_vlan_tag_oper_table in omci-me-evtocd.c). */
+static void
+process_evtocd_rule(omci_me_instance_t *inst, const char *raw_hex)
+{
+    guint8 raw[16];
+    guint16 fields[15];
+    omci_evtocd_rule_t rule;
+    gboolean is_delete;
+    int i;
+
+    if (!hex_to_bytes16(raw_hex, raw))
+        return;
+
+    is_delete = TRUE;
+    for (i = 8; i < 16; i++) {
+        if (raw[i] != 0xFF) {
+            is_delete = FALSE;
+            break;
+        }
+    }
+
+    omci_me_evtocd_decode_rule_bits(raw, fields);
+    rule.filter_outer_priority    = fields[0];
+    rule.filter_outer_vid         = fields[1];
+    rule.filter_outer_tpid_dei    = fields[2];
+    rule.filter_inner_priority    = fields[3];
+    rule.filter_inner_vid         = fields[4];
+    rule.filter_inner_tpid_dei    = fields[5];
+    rule.filter_ethertype         = fields[6];
+    rule.filter_extended_criteria = fields[7];
+    rule.treatment_tags_to_remove = fields[8];
+    rule.treatment_outer_priority = fields[9];
+    rule.treatment_outer_vid      = fields[10];
+    rule.treatment_outer_tpid_dei = fields[11];
+    rule.treatment_inner_priority = fields[12];
+    rule.treatment_inner_vid      = fields[13];
+    rule.treatment_inner_tpid_dei = fields[14];
+
+    if (inst->evtocd_rules == NULL)
+        inst->evtocd_rules = wmem_list_new(wmem_file_scope());
+
+    if (is_delete) {
+        wmem_list_frame_t *f = wmem_list_find_custom(inst->evtocd_rules, &rule, evtocd_rule_compare_cb);
+        if (f != NULL)
+            wmem_list_remove_frame(inst->evtocd_rules, f);
+    } else {
+        omci_evtocd_rule_t *stored = wmem_new(wmem_file_scope(), omci_evtocd_rule_t);
+        *stored = rule;
+        wmem_list_append(inst->evtocd_rules, stored);
+    }
+}
 
 static omci_me_instance_t *
 get_or_create_instance(guint16 me_class, guint16 me_instance)
@@ -278,6 +406,16 @@ relationship_packet_cb(void *tapdata _U_, packet_info *pinfo _U_, epan_dissect_t
     for (i = 0; i < 16; i++)
         if (tap_data->raw_attrs[i] != OMCI_RAW_UNSET)
             inst->raw_attrs[i] = tap_data->raw_attrs[i];
+
+    for (i = 0; i < 16; i++)
+        if (tap_data->raw_text[i] != NULL)
+            inst->raw_text[i] = wmem_strdup(wmem_file_scope(), tap_data->raw_text[i]);
+
+    /* EVTOCD's rule table (attribute 6, index 5) needs its own
+     * add-or-delete accumulation across messages, not the "latest value
+     * wins" merge above - see process_evtocd_rule(). */
+    if (tap_data->me_class == 171 && tap_data->raw_text[5] != NULL)
+        process_evtocd_rule(inst, tap_data->raw_text[5]);
 
     /* UniG's pointer (see sync_unig_pointer's comment) depends on which
      * of its two possible siblings exists; re-evaluate it whenever any of

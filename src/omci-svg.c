@@ -120,12 +120,291 @@ display_name(guint16 me_class)
     }
 }
 
+/* From omci-me-vlantaggingfilterdata.c: decodes a raw Forward operation
+ * byte into the same "Tagged: ... | Untagged: ..." text the Wireshark
+ * tree shows, without exposing that file's static value_string table -
+ * same declare-at-point-of-use style as the *_resolve_pointer() externs
+ * in packet-omci.c. */
+const char *omci_me_vlantaggingfilterdata_forward_operation_str(guint32 raw);
+
+/* Same declare-at-point-of-use style, for the remaining per-class value_string
+ * decodes add_special_content shows below. */
+const char *omci_me_gemportnetworkctp_direction_str(guint32 raw);
+const char *omci_me_tcont_policy_str(guint32 raw);
+const char *omci_me_gemiwtp_interworking_option_str(guint32 raw);
+const char *omci_me_multicastgemiwtp_interworking_option_str(guint32 raw);
+char *omci_me_evtocd_tpid_str(guint32 raw);
+const char *omci_me_evtocd_downstream_mode_str(guint32 raw);
+
 static char *
 format_attr(guint32 raw)
 {
     if (raw == OMCI_RAW_UNSET)
         return g_strdup("?");
     return g_strdup_printf("%u", raw);
+}
+
+/* EVTOCD's (class 171) rule-table box content: a direct, line-for-line
+ * port of omci_tools' getTagType/buildRule/formatExtendedVlan and their
+ * four small formatDouble/SingleFilter/TreatmentPrio helpers (all in
+ * internal/report/relationship.go), run over the rule rows
+ * omci-relationship.c accumulates per instance (see its
+ * process_evtocd_rule and omci_me_instance_t.evtocd_rules). Kept as a
+ * faithful translation rather than "cleaned up" - including the handful
+ * of odd spots (e.g. evtocd_format_double_filter_prio's inner==8 branch
+ * printing inner's own "don't care" value, or the missing separator in
+ * "Modify Tag: <vid>Insert Tag: <vid>") that look like bugs in the
+ * original Go but are kept here so this renders identically to the
+ * reference tool's own diagram. */
+static const char *
+evtocd_tag_type(const omci_evtocd_rule_t *r)
+{
+    if (r->filter_extended_criteria == 0) {
+        if (r->filter_outer_priority == 15)
+            return (r->filter_inner_priority == 15) ? "Untagged" : "Single Tag";
+        return "Double Tag";
+    }
+    if (r->filter_extended_criteria == 1) {
+        if (r->filter_outer_priority == 15)
+            return (r->filter_inner_priority == 15) ? "Untagged DHCPv4 packet" : "Single Tag DHCPv4 packet";
+        return "Double Tag DHCPv4 packet";
+    }
+    if (r->filter_extended_criteria == 2) {
+        if (r->filter_outer_priority == 15)
+            return (r->filter_inner_priority == 15) ? "Untagged DHCPv6 packet" : "Single Tag DHCPv6 packet";
+        return "Double Tag DHCPv6 packet";
+    }
+    return "Unkown case"; /* matches omci_tools' own spelling - kept for parity, should not occur */
+}
+
+static char *
+evtocd_format_double_filter_prio(guint16 inner, guint16 outer)
+{
+    if (inner == 8 && outer == 8)
+        return g_strdup("No filter on priority");
+    if (inner == 8)
+        return g_strdup_printf("Filter on inner priority: %u", inner);
+    if (outer == 8)
+        return g_strdup_printf("Filter on outer priority: %u", outer);
+    return g_strdup_printf("Filter on priorities - Inner Priority: %u - Outer Priority: %u", inner, outer);
+}
+
+static char *
+evtocd_format_single_filter_prio(guint16 inner)
+{
+    if (inner == 8)
+        return g_strdup("No filter on priority");
+    return g_strdup_printf("Filter on inner priority: %u", inner);
+}
+
+static char *
+evtocd_format_double_treatment_prio(guint16 inner, guint16 outer)
+{
+    if (inner == 10 && outer == 10)
+        return g_strdup("Inner Priority: Derive from DSCP Field - Outer Priority: Derive from DSCP Field");
+    if (inner == 10)
+        return g_strdup_printf("Inner Priority: Derive from DSCP Field - Outer Priority: %u", outer);
+    if (outer == 10)
+        return g_strdup_printf("Inner Priority: %u - Outer Priority: Derive from DSCP Field", inner);
+    if (inner == 8 && outer == 9)
+        return g_strdup("Insert priorities: Copy inner priority - Outer Priority: Copy outer priority");
+    if (inner == 8)
+        return g_strdup_printf("Insert priorities: Copy inner priority - Outer Priority: %u", outer);
+    if (outer == 9)
+        return g_strdup_printf("Insert Inner Priority: %u - Outer Priority: Copy Outer Priority", inner);
+    return g_strdup_printf("Inner Priority: %u - Outer Priority: %u", inner, outer);
+}
+
+static char *
+evtocd_format_single_treatment_prio(guint16 inner)
+{
+    if (inner == 10)
+        return g_strdup("Add Inner Priority: Derive from DSCP Field");
+    if (inner == 8)
+        return g_strdup("Copy inner priority");
+    return g_strdup_printf("Add Inner Priority: %u", inner);
+}
+
+static char *
+evtocd_build_rule(const omci_evtocd_rule_t *r)
+{
+    const char *tag_type = evtocd_tag_type(r);
+    GString *rule;
+    char *filter_inner_vid, *filter_outer_vid;
+    char treatment_inner_vid[16], treatment_outer_vid[16];
+    char *tmp, *tmp2;
+
+    /* Handle default drop rules. */
+    if (r->treatment_tags_to_remove == 3) {
+        if (r->filter_outer_priority == 14)
+            return g_strdup("Default Drop Double Tag rule");
+        if (r->filter_inner_priority == 14)
+            return g_strdup("Default Drop One Tag rule");
+        if (r->filter_outer_priority == 15 && r->filter_inner_priority == 15)
+            return g_strdup("Default Drop Untagged rule");
+    }
+
+    rule = g_string_new(NULL);
+    g_string_append_printf(rule, "Match %s\n", tag_type);
+
+    filter_inner_vid = (r->filter_inner_vid == 4096) ? g_strdup("Any") : g_strdup_printf("%u", r->filter_inner_vid);
+    filter_outer_vid = (r->filter_outer_vid == 4096) ? g_strdup("Any") : g_strdup_printf("%u", r->filter_outer_vid);
+    g_snprintf(treatment_inner_vid, sizeof(treatment_inner_vid), "%u", r->treatment_inner_vid);
+    g_snprintf(treatment_outer_vid, sizeof(treatment_outer_vid), "%u", r->treatment_outer_vid);
+
+    if (g_str_has_prefix(tag_type, "Untagged")) {
+        if (r->treatment_outer_priority != 15) {
+            g_string_append_printf(rule, "Insert 2 tags\nInner VID: %s - Outer VID:%s\n",
+                                    treatment_inner_vid, treatment_outer_vid);
+            tmp = evtocd_format_double_treatment_prio(r->treatment_inner_priority, r->treatment_outer_priority);
+            g_string_append_printf(rule, "%s\n", tmp);
+            g_free(tmp);
+        } else if (r->treatment_inner_priority != 15) {
+            g_string_append_printf(rule, "Add an inner tag with VID: %s\n", treatment_inner_vid);
+            tmp = evtocd_format_single_treatment_prio(r->treatment_inner_priority);
+            g_string_append_printf(rule, "%s\n", tmp);
+            g_free(tmp);
+        } else {
+            g_string_append(rule, "Default case, do nothing\n");
+        }
+    } else if (g_str_has_prefix(tag_type, "Single")) {
+        if (r->filter_inner_priority == 14) {
+            g_string_append(rule, "Default case, do nothing\n");
+        } else {
+            if (r->treatment_tags_to_remove == 0 && r->treatment_outer_priority == 15) {
+                tmp = evtocd_format_single_filter_prio(r->filter_inner_priority);
+                tmp2 = evtocd_format_single_treatment_prio(r->treatment_inner_priority);
+                g_string_append_printf(rule, "Inner VID: %s | Insert 1 tag: %s\n%s | %s\n",
+                                        filter_inner_vid, treatment_inner_vid, tmp, tmp2);
+                g_free(tmp); g_free(tmp2);
+            }
+            if (r->treatment_tags_to_remove == 0 && r->treatment_outer_priority != 15) {
+                tmp = evtocd_format_single_filter_prio(r->filter_inner_priority);
+                tmp2 = evtocd_format_double_treatment_prio(r->treatment_inner_priority, r->treatment_outer_priority);
+                g_string_append_printf(rule, "Inner VID: %s | Insert 2 tags: %s - Outer VID: %s\n%s | %s\n",
+                                        filter_inner_vid, treatment_inner_vid, treatment_outer_vid, tmp, tmp2);
+                g_free(tmp); g_free(tmp2);
+            }
+            if (r->treatment_tags_to_remove == 1 && r->treatment_outer_priority == 15 && r->treatment_inner_priority != 15) {
+                tmp = evtocd_format_single_filter_prio(r->filter_inner_priority);
+                tmp2 = evtocd_format_single_treatment_prio(r->treatment_inner_priority);
+                g_string_append_printf(rule, "Inner VID: %s | Modify Tag: %s\n%s | %s\n",
+                                        filter_inner_vid, treatment_inner_vid, tmp, tmp2);
+                g_free(tmp); g_free(tmp2);
+            }
+            if (r->treatment_tags_to_remove == 1 && r->treatment_outer_priority != 15 && r->treatment_inner_priority != 15) {
+                tmp = evtocd_format_single_filter_prio(r->filter_inner_priority);
+                tmp2 = evtocd_format_double_treatment_prio(r->treatment_inner_priority, r->treatment_outer_priority);
+                g_string_append_printf(rule, "Inner VID: %s | Modify Tag: %sInsert Tag: %s\n%s | %s\n",
+                                        filter_inner_vid, treatment_inner_vid, treatment_outer_vid, tmp, tmp2);
+                g_free(tmp); g_free(tmp2);
+            }
+            if (r->treatment_tags_to_remove == 1 && r->treatment_outer_priority == 15 && r->treatment_inner_priority == 15) {
+                g_string_append_printf(rule, "Inner VID: %s | Remove Tag\n", filter_inner_vid);
+            }
+        }
+    } else if (g_str_has_prefix(tag_type, "Double")) {
+        if (r->filter_inner_priority == 14) {
+            g_string_append(rule, "Default case, do nothing\n");
+        } else {
+            if (r->treatment_tags_to_remove == 0 && r->treatment_outer_priority == 15) {
+                tmp = evtocd_format_double_filter_prio(r->filter_inner_priority, r->filter_outer_priority);
+                tmp2 = evtocd_format_single_treatment_prio(r->treatment_inner_priority);
+                g_string_append_printf(rule, "Inner VID: %s - Outer VID: %s | Insert 1 tag: %s\n%s | %s\n",
+                                        filter_inner_vid, filter_outer_vid, treatment_inner_vid, tmp, tmp2);
+                g_free(tmp); g_free(tmp2);
+            }
+            if (r->treatment_tags_to_remove == 0 && r->treatment_outer_priority != 15) {
+                tmp = evtocd_format_double_filter_prio(r->filter_inner_priority, r->filter_outer_priority);
+                tmp2 = evtocd_format_double_treatment_prio(r->treatment_inner_priority, r->treatment_outer_priority);
+                g_string_append_printf(rule, "Inner VID: %s - Outer VID: %s | Insert 2 tags: %s - Outer VID: %s\n%s | %s\n",
+                                        filter_inner_vid, filter_outer_vid, treatment_inner_vid, treatment_outer_vid, tmp, tmp2);
+                g_free(tmp); g_free(tmp2);
+            }
+            if (r->treatment_tags_to_remove == 1 && r->treatment_outer_priority == 15 && r->treatment_inner_priority != 15) {
+                tmp = evtocd_format_double_filter_prio(r->filter_inner_priority, r->filter_outer_priority);
+                tmp2 = evtocd_format_single_treatment_prio(r->treatment_inner_priority);
+                g_string_append_printf(rule, "Inner VID: %s - Outer VID: %s | Modify Outer Tag: %s\n%s | %s\n",
+                                        filter_inner_vid, filter_outer_vid, treatment_inner_vid, tmp, tmp2);
+                g_free(tmp); g_free(tmp2);
+            }
+            if (r->treatment_tags_to_remove == 2 && r->treatment_outer_priority != 15 && r->treatment_inner_priority != 15) {
+                tmp = evtocd_format_double_filter_prio(r->filter_inner_priority, r->filter_outer_priority);
+                tmp2 = evtocd_format_double_treatment_prio(r->treatment_inner_priority, r->treatment_outer_priority);
+                if (r->treatment_outer_vid == 4096 && r->treatment_inner_vid == 4097) {
+                    g_string_append_printf(rule, "Inner VID: %s - Outer VID: %s | Swap both tags\n",
+                                            filter_inner_vid, filter_outer_vid);
+                } else {
+                    g_string_append_printf(rule, "Inner VID: %s - Outer VID: %s | Modify both tags: %s - Outer VID: %s\n",
+                                            filter_inner_vid, filter_outer_vid, treatment_inner_vid, treatment_outer_vid);
+                }
+                g_string_append_printf(rule, "%s | %s\n", tmp, tmp2);
+                g_free(tmp); g_free(tmp2);
+            }
+            if (r->treatment_tags_to_remove == 1 && r->treatment_outer_priority == 15 && r->treatment_inner_priority == 15) {
+                g_string_append_printf(rule, "Inner VID: %s - Outer VID: %s | Remove Outer Tag\n",
+                                        filter_inner_vid, filter_outer_vid);
+            }
+            if (r->treatment_tags_to_remove == 2 && r->treatment_outer_priority == 15 && r->treatment_inner_priority == 15) {
+                g_string_append_printf(rule, "Inner VID: %s - Outer VID: %s | Remove both tags\n",
+                                        filter_inner_vid, filter_outer_vid);
+            }
+        }
+    }
+
+    g_string_append(rule, "--");
+    g_free(filter_inner_vid);
+    g_free(filter_outer_vid);
+    return g_string_free(rule, FALSE);
+}
+
+/* Port of omci_tools' formatExtendedVlan: one evtocd_build_rule() per
+ * still-active rule (see omci-relationship.c's evtocd_rules), each split
+ * on its embedded newlines into separate box lines, skipping an
+ * all-8191-VID row defensively (should already be gone from the list -
+ * see process_evtocd_rule) and any rule whose built text exactly repeats
+ * an earlier one (containsString in the Go source). */
+static void
+evtocd_append_rule_lines(GPtrArray *lines, wmem_list_t *rules)
+{
+    wmem_list_frame_t *f;
+    GPtrArray *seen;
+
+    if (rules == NULL)
+        return;
+
+    seen = g_ptr_array_new_with_free_func(g_free);
+    for (f = wmem_list_head(rules); f != NULL; f = wmem_list_frame_next(f)) {
+        const omci_evtocd_rule_t *r = (const omci_evtocd_rule_t *) wmem_list_frame_data(f);
+        char *rule_text;
+        gchar **rule_lines, **it;
+        guint i;
+        gboolean dup = FALSE;
+
+        if (r->treatment_inner_vid == 8191 && r->treatment_outer_vid == 8191)
+            continue;
+
+        rule_text = evtocd_build_rule(r);
+
+        for (i = 0; i < seen->len; i++) {
+            if (strcmp((const char *) g_ptr_array_index(seen, i), rule_text) == 0) {
+                dup = TRUE;
+                break;
+            }
+        }
+        if (dup) {
+            g_free(rule_text);
+            continue;
+        }
+        g_ptr_array_add(seen, g_strdup(rule_text));
+
+        rule_lines = g_strsplit(rule_text, "\n", -1);
+        for (it = rule_lines; *it != NULL; it++)
+            g_ptr_array_add(lines, g_strdup(*it));
+        g_strfreev(rule_lines);
+        g_free(rule_text);
+    }
+    g_ptr_array_free(seen, TRUE);
 }
 
 /* Mirrors the hand-rolled special cases in omci_tools'
@@ -138,7 +417,7 @@ static void
 add_special_content(svg_node_t *node)
 {
     const guint32 *raw = node->inst->raw_attrs;
-    char *a, *b, *c;
+    char *a;
 
     switch (node->me_class) {
     case 47: /* MAC Bridge Port Config Data */
@@ -148,39 +427,54 @@ add_special_content(svg_node_t *node)
         break;
     case 268: /* GEM Port Network CTP */
         a = format_attr(raw[0]);
-        b = format_attr(raw[2]);
         g_ptr_array_add(node->lines, g_strdup_printf("Port ID: %s", a));
-        g_ptr_array_add(node->lines, g_strdup_printf("Direction: %s", b));
-        g_free(a); g_free(b);
+        g_free(a);
+        g_ptr_array_add(node->lines,
+                         g_strdup_printf("Direction: %s", omci_me_gemportnetworkctp_direction_str(raw[2])));
         break;
     case 262: /* T-CONT */
         a = format_attr(raw[0]);
-        b = format_attr(raw[2]);
         g_ptr_array_add(node->lines, g_strdup_printf("Alloc-ID: %s", a));
-        g_ptr_array_add(node->lines, g_strdup_printf("Policy: %s", b));
-        g_free(a); g_free(b);
-        break;
-    case 266: /* GEM IW TP */
-    case 281: /* Multicast GEM IW TP */
-        a = format_attr(raw[1]);
-        g_ptr_array_add(node->lines, g_strdup_printf("Interworking option: %s", a));
         g_free(a);
+        g_ptr_array_add(node->lines,
+                         g_strdup_printf("Policy: %s", omci_me_tcont_policy_str(raw[2])));
         break;
-    case 171: /* EVTOCD */
-        a = format_attr(raw[2]);
-        b = format_attr(raw[3]);
-        c = format_attr(raw[4]);
+    case 266: /* GEM IW TP: unlabeled, like ME 84's Forward operation line -
+               * matches omci_tools' RelationshipDiagram_BuildClasses exactly. */
+        g_ptr_array_add(node->lines, g_strdup(omci_me_gemiwtp_interworking_option_str(raw[1])));
+        break;
+    case 281: /* Multicast GEM IW TP: same as above, but its own value_string
+               * table (different meaning per entry than GEM IW TP's). */
+        g_ptr_array_add(node->lines, g_strdup(omci_me_multicastgemiwtp_interworking_option_str(raw[1])));
+        break;
+    case 171: /* EVTOCD: rule lines first (see evtocd_append_rule_lines),
+               * then the scalars, matching omci_tools' box order. */
+        evtocd_append_rule_lines(node->lines, node->inst->evtocd_rules);
+        a = omci_me_evtocd_tpid_str(raw[2]);
         g_ptr_array_add(node->lines, g_strdup_printf("Input TPID: %s", a));
-        g_ptr_array_add(node->lines, g_strdup_printf("Output TPID: %s", b));
-        g_ptr_array_add(node->lines, g_strdup_printf("Downstream mode: %s", c));
-        g_free(a); g_free(b); g_free(c);
+        g_free(a);
+        a = omci_me_evtocd_tpid_str(raw[3]);
+        g_ptr_array_add(node->lines, g_strdup_printf("Output TPID: %s", a));
+        g_free(a);
+        g_ptr_array_add(node->lines,
+                         g_strdup_printf("Downstream Mode: %s", omci_me_evtocd_downstream_mode_str(raw[4])));
         break;
-    case 84: /* VLAN Tagging Filter Data */
-        a = format_attr(raw[1]);
-        b = format_attr(raw[2]);
-        g_ptr_array_add(node->lines, g_strdup_printf("Forward operation: %s", a));
-        g_ptr_array_add(node->lines, g_strdup_printf("Number of entries: %s", b));
-        g_free(a); g_free(b);
+    case 84: /* VLAN Tagging Filter Data: mimics omci_tools'
+              * RelationshipDiagram_BuildClasses case 84 exactly - one
+              * "Entry N: VLAN ID = ..., Priority = ..., CFI = ..." line
+              * per configured VLAN filter list entry (node->inst->raw_text[0],
+              * captured by capture_vlantaggingfilterdata_vlan_filter_list),
+              * then the decoded Forward operation text, neither with any
+              * extra label of its own. */
+        if (node->inst->raw_text[0] != NULL && node->inst->raw_text[0][0] != '\0') {
+            gchar **entry_lines = g_strsplit(node->inst->raw_text[0], "\n", -1);
+            gchar **it;
+            for (it = entry_lines; *it != NULL; it++)
+                g_ptr_array_add(node->lines, g_strdup(*it));
+            g_strfreev(entry_lines);
+        }
+        g_ptr_array_add(node->lines,
+                         g_strdup(omci_me_vlantaggingfilterdata_forward_operation_str(raw[1])));
         break;
     default:
         break;
@@ -239,10 +533,38 @@ xml_escape_into(GString *out, const char *s)
 #define SVG_HEADER_H     22
 #define SVG_PAD          10
 
+/* No real font metrics are available to this pure-SVG-text generator (it
+ * emits plain, non-reflowing <text> elements - everything is laid out up
+ * front, in C, from scratch), so a box wide enough for its longest line
+ * (header or content) is estimated from character count rather than
+ * measured: ~6.5px/char comfortably covers the mixed-case decoded text
+ * these boxes show (e.g. ME 84's Forward operation text, easily 70+
+ * characters) at the 11px content-line font size; the bold 12px header
+ * gets a slightly wider estimate. Deliberately generous - better a
+ * little wide than clipped. Growing the box to fit, rather than wrapping
+ * the text into more lines, is what lets a long line widen its own
+ * column instead of making every box in the diagram taller (see
+ * omci_svg_generate's per-rank width pass, which this feeds). */
+#define SVG_HEADER_PX_PER_CHAR  7.3
+#define SVG_CONTENT_PX_PER_CHAR 6.5
+
 static void
 layout_node_size(svg_node_t *n)
 {
-    n->w = SVG_COL_W;
+    double w = SVG_COL_W;
+    char *header;
+    guint li;
+
+    header = g_strdup_printf("%s (%u)", display_name(n->me_class), n->me_instance);
+    w = MAX(w, (double) strlen(header) * SVG_HEADER_PX_PER_CHAR + 2 * SVG_PAD);
+    g_free(header);
+
+    for (li = 0; li < n->lines->len; li++) {
+        const char *line = (const char *) g_ptr_array_index(n->lines, li);
+        w = MAX(w, (double) strlen(line) * SVG_CONTENT_PX_PER_CHAR + 2 * SVG_PAD);
+    }
+
+    n->w = w;
     n->h = SVG_HEADER_H + (double) n->lines->len * SVG_LINE_H + 2 * SVG_PAD;
 }
 
@@ -1034,6 +1356,7 @@ omci_svg_generate(const char *out_path, gboolean simplified)
     guint seq = 0;
     guint i, r, max_rank = 0;
     GPtrArray *buckets;
+    double *rank_w = NULL, *rank_x = NULL;
     FILE *fp;
     double canvas_w = SVG_MARGIN * 2 + SVG_COL_W;
     double canvas_h = SVG_MARGIN * 2 + SVG_LEGEND_H;
@@ -1143,6 +1466,33 @@ omci_svg_generate(const char *out_path, gboolean simplified)
     reduce_crossings(buckets, max_rank, edges);
     settle_same_rank_adjacency(buckets, max_rank, edges);
 
+    /* Each column's own width is the widest box it holds (see
+     * layout_node_size: a box grows to fit its longest line rather than
+     * wrapping it), so a long line widens only its own column instead of
+     * every column - and each later column's start shifts right by
+     * however much wider than SVG_COL_W that made it, rather than
+     * assuming every column is exactly SVG_COL_W wide. */
+    rank_w = g_new(double, max_rank);
+    rank_x = g_new(double, max_rank);
+    for (r = 0; r < max_rank; r++) {
+        GPtrArray *bucket = (GPtrArray *) g_ptr_array_index(buckets, r);
+        double w = SVG_COL_W;
+
+        for (i = 0; i < bucket->len; i++) {
+            svg_node_t *n = (svg_node_t *) g_ptr_array_index(bucket, i);
+            if (n->w > w)
+                w = n->w;
+        }
+        rank_w[r] = w;
+    }
+    {
+        double x = SVG_MARGIN;
+        for (r = 0; r < max_rank; r++) {
+            rank_x[r] = x;
+            x += rank_w[r] + SVG_COL_GAP;
+        }
+    }
+
     for (r = 0; r < max_rank; r++) {
         GPtrArray *bucket = (GPtrArray *) g_ptr_array_index(buckets, r);
         /* Column position matches rank directly: rank 0 (UNI-side MEs,
@@ -1151,7 +1501,7 @@ omci_svg_generate(const char *out_path, gboolean simplified)
          * chains toward) is the right-most - "packet enters the ONU at
          * the UNI, flows right to the T-CONT that connects it to the
          * OLT", the reading direction the diagram is meant to convey. */
-        double x = SVG_MARGIN + r * (SVG_COL_W + SVG_COL_GAP);
+        double x = rank_x[r];
         double y = SVG_MARGIN + SVG_LEGEND_H;
 
         for (i = 0; i < bucket->len; i++) {
@@ -1163,7 +1513,7 @@ omci_svg_generate(const char *out_path, gboolean simplified)
         if (y - SVG_ROW_GAP + SVG_MARGIN > canvas_h)
             canvas_h = y - SVG_ROW_GAP + SVG_MARGIN;
     }
-    canvas_w = SVG_MARGIN * 2 + max_rank * SVG_COL_W + (max_rank > 0 ? (max_rank - 1) : 0) * SVG_COL_GAP;
+    canvas_w = rank_x[max_rank - 1] + rank_w[max_rank - 1] + SVG_MARGIN;
 
     out = g_string_new(NULL);
     g_string_append_printf(out,
@@ -1317,6 +1667,8 @@ omci_svg_generate(const char *out_path, gboolean simplified)
     g_ptr_array_free(edges, TRUE);
     g_ptr_array_free(buckets, TRUE);
     g_hash_table_destroy(by_key);
+    g_free(rank_w);
+    g_free(rank_x);
 
     return TRUE;
 }
