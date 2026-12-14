@@ -18,4 +18,13 @@
  * the file can't be written. */
 gboolean omci_svg_generate(const char *out_path, gboolean simplified);
 
+/* Writes the current capture's OMCI sequence diagram, as SVG, to
+ * out_path - one row per Create/Set/Delete/Set Table request and its
+ * response, OLT on the left and ONU on the right, in the same visual
+ * format as omci_tools' GenerateSequenceDiagram (internal/report/
+ * sequence.go), just rendered without PlantUML/the JVM. Returns FALSE
+ * (after calling report_failure() with the reason) if there is nothing
+ * to draw yet or the file can't be written. */
+gboolean omci_svg_generate_sequence(const char *out_path);
+
 #endif /* OMCI_SVG_H */
