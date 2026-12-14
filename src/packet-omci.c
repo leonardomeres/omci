@@ -14,6 +14,8 @@
 
 #include "omci-me.h"
 #include "omci-relationship.h"
+#include "omci-sequence.h"
+#include "omci-flowgraph.h"
 
 void omci_menu_register(int proto_omci);
 
@@ -476,6 +478,15 @@ static const value_string omci_result_codes[] = {
     { 9, "Attribute(s) failed or unknown" },
     { 0, NULL }
 };
+
+/* Exposes omci_result_codes to omci-svg.c's sequence diagram renderer
+ * without making the table itself non-static - same declare-at-point-of-
+ * use style as the per-ME *_str() accessors it calls alongside this one. */
+const char *
+omci_result_code_str(guint8 code)
+{
+    return val_to_str_const(code, omci_result_codes, "Unknown");
+}
 
 /* Activate Software request, byte 9 bits 1-2 (G.988 Appendix A.3.29). */
 static const value_string omci_sw_activate_actions[] = {
@@ -1128,6 +1139,25 @@ dissect_omci(tvbuff_t *tvb, packet_info *pinfo, proto_tree *tree, void *data _U_
         offset += content_len;
     }
 
+    /* Feed the sequence diagram's data layer (omci-sequence.c), for every
+     * message regardless of ME class or content length (a Delete request
+     * in particular carries no content at all) - unlike
+     * omci_relationship_queue() above, which only fires for MEs with a
+     * known attribute table. */
+    {
+        omci_sequence_tap_data_t seq_data;
+
+        seq_data.frame_num   = pinfo->num;
+        seq_data.me_class    = effective_me_class;
+        seq_data.me_instance = effective_me_instance;
+        seq_data.msg_type    = msg_type;
+        seq_data.ar          = ar;
+        seq_data.ak          = ak;
+        seq_data.have_result = have_result;
+        seq_data.result_code = result_code;
+        omci_sequence_queue(pinfo, &seq_data);
+    }
+
     avail = tvb_reported_length_remaining(tvb, offset);
     if (avail > 0) {
         guint32 trailer_len = (avail < OMCI_TRAILER_LEN) ? avail : OMCI_TRAILER_LEN;
@@ -1274,6 +1304,8 @@ proto_register_omci(void)
     proto_register_field_array(proto_omci, hf, array_length(hf));
     proto_register_subtree_array(ett, array_length(ett));
     omci_relationship_register_tap(proto_omci);
+    omci_sequence_register_tap(proto_omci);
+    omci_flowgraph_register(proto_omci);
     omci_menu_register(proto_omci);
     omci_me_anig_register(proto_omci);
     omci_me_cardholder_register(proto_omci);

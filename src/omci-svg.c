@@ -22,6 +22,7 @@
 
 #include "omci-svg.h"
 #include "omci-relationship.h"
+#include "omci-sequence.h"
 
 #include <epan/packet.h>
 #include <wsutil/report_message.h>
@@ -135,6 +136,11 @@ const char *omci_me_gemiwtp_interworking_option_str(guint32 raw);
 const char *omci_me_multicastgemiwtp_interworking_option_str(guint32 raw);
 char *omci_me_evtocd_tpid_str(guint32 raw);
 const char *omci_me_evtocd_downstream_mode_str(guint32 raw);
+
+/* From packet-omci.c: the G.988 clause 11.2.2 Result/Reason text for a
+ * response's error code, for the sequence diagram's NOK rows (see
+ * omci_svg_generate_sequence below) - same declare-at-point-of-use style. */
+const char *omci_result_code_str(guint8 code);
 
 static char *
 format_attr(guint32 raw)
@@ -1670,5 +1676,247 @@ omci_svg_generate(const char *out_path, gboolean simplified)
     g_free(rank_w);
     g_free(rank_x);
 
+    return TRUE;
+}
+
+/* ---- Sequence diagram -----------------------------------------------
+ *
+ * Renders omci-sequence.c's frame-ordered event list as a classic
+ * two-lifeline sequence diagram - OLT on the left, ONU on the right,
+ * time flowing top to bottom, one row per kept event - in the same
+ * visual format as omci_tools' GenerateSequenceDiagram/sequence_diagram.puml
+ * (see images/sequence.png in that repo): a solid arrow with a centered
+ * "ClassName | OP" label for each request (red text for Delete), a
+ * dashed arrow back with "ClassName | OK" for a clean ack, or a red
+ * "ClassName | NOK" plus the G.988 Result/Reason text for a rejected one.
+ * Unlike the relationship diagram, there is no graph to lay out - rows
+ * just stack in arrival order - so this needs none of rank_nodes()'s
+ * machinery above.
+ */
+
+#define SEQ_MARGIN           30
+#define SEQ_HEADER_W         90
+#define SEQ_HEADER_H         34
+#define SEQ_ROW_H            50
+#define SEQ_ERROR_EXTRA_H    18
+#define SEQ_MIN_GAP          180
+#define SEQ_LABEL_PX_PER_CHAR 6.3
+#define SEQ_PAD              12
+
+/* Same "Unknown" class fallback the relationship diagram uses
+ * (class_name()), but formatted the way omci_tools' sequence.go does it
+ * for an ME class with no dictionary entry: the numeric class ID
+ * followed by "Unknown ME", e.g. "65305 Unknown ME" (see this repo's
+ * ported screenshot of that exact case). Unlike the relationship
+ * diagram's boxes, sequence labels use the full G.988 class name, not
+ * display_name()'s shortened EVTOCD override - omci_tools doesn't
+ * shorten it here either, and a sequence diagram's width is free to grow
+ * with its longest label instead of being boxed in at a fixed column
+ * width. Not static: omci-flowgraph.c reuses both this and seq_op_str
+ * below, so Wireshark's native Flow Graph rows show identical text to
+ * this SVG's. */
+void
+seq_append_class_name(GString *out, guint16 me_class)
+{
+    const char *name = class_name(me_class);
+
+    if (strcmp(name, "Unknown") == 0)
+        g_string_append_printf(out, "%u Unknown ME", me_class);
+    else
+        g_string_append(out, name);
+}
+
+const char *
+seq_op_str(guint8 msg_type)
+{
+    switch (msg_type) {
+    case 4:  return "CREATE";
+    case 6:  return "DELETE";
+    case 8:  return "SET";
+    case 29: return "SET TABLE";
+    default: return "?";
+    }
+}
+
+gboolean
+omci_svg_generate_sequence(const char *out_path)
+{
+    wmem_list_t *events = omci_sequence_get_events();
+    wmem_list_frame_t *f;
+    double olt_x, onu_x, max_label_px = 0.0, canvas_w, canvas_h, y;
+    FILE *fp;
+    GString *out;
+
+    if (events == NULL || wmem_list_count(events) == 0) {
+        report_failure("omci: no Create/Set/Delete/Set Table messages have been seen in this "
+                        "capture yet - nothing to diagram.");
+        return FALSE;
+    }
+
+    /* Pass 1: find the widest label, so the lifeline gap is wide enough
+     * that no arrow's text overflows past the lifelines either side
+     * (same "grow the layout to fit the content" approach as
+     * layout_node_size() above, rather than wrapping or truncating). */
+    for (f = wmem_list_head(events); f != NULL; f = wmem_list_frame_next(f)) {
+        const omci_sequence_event_t *ev = (const omci_sequence_event_t *) wmem_list_frame_data(f);
+        GString *label = g_string_new(NULL);
+        double px;
+
+        seq_append_class_name(label, ev->me_class);
+        if (ev->ar == 1) {
+            g_string_append_printf(label, " | %s", seq_op_str(ev->msg_type));
+        } else {
+            g_string_append(label, (ev->have_result && ev->result_code != 0) ? " | NOK" : " | OK");
+        }
+        px = (double) label->len * SEQ_LABEL_PX_PER_CHAR;
+        if (px > max_label_px)
+            max_label_px = px;
+
+        if (ev->ak == 1 && ev->have_result && ev->result_code != 0) {
+            const char *reason = omci_result_code_str(ev->result_code);
+            px = (double) (strlen("Error: ") + strlen(reason)) * (SEQ_LABEL_PX_PER_CHAR - 1.0);
+            if (px > max_label_px)
+                max_label_px = px;
+        }
+
+        g_string_free(label, TRUE);
+    }
+
+    olt_x = SEQ_MARGIN + SEQ_HEADER_W / 2.0;
+    onu_x = olt_x + MAX(SEQ_MIN_GAP, max_label_px + 2 * SEQ_PAD);
+    canvas_w = onu_x + SEQ_HEADER_W / 2.0 + SEQ_MARGIN;
+
+    canvas_h = SEQ_MARGIN + SEQ_HEADER_H; /* top box */
+    for (f = wmem_list_head(events); f != NULL; f = wmem_list_frame_next(f)) {
+        const omci_sequence_event_t *ev = (const omci_sequence_event_t *) wmem_list_frame_data(f);
+        canvas_h += SEQ_ROW_H;
+        if (ev->ak == 1 && ev->have_result && ev->result_code != 0)
+            canvas_h += SEQ_ERROR_EXTRA_H;
+    }
+    canvas_h += SEQ_HEADER_H + SEQ_MARGIN; /* bottom box */
+
+    out = g_string_new(NULL);
+    g_string_append_printf(out,
+        "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
+        "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"%.0f\" height=\"%.0f\" "
+        "viewBox=\"0 0 %.0f %.0f\" font-family=\"sans-serif\">\n"
+        "<defs>\n"
+        "<marker id=\"seqarrow\" viewBox=\"0 0 10 10\" refX=\"9\" refY=\"5\" "
+        "markerWidth=\"8\" markerHeight=\"8\" orient=\"auto\">"
+        "<path d=\"M0,0 L10,5 L0,10 z\" fill=\"#333333\"/></marker>\n"
+        "</defs>\n"
+        "<rect x=\"0\" y=\"0\" width=\"%.0f\" height=\"%.0f\" fill=\"white\"/>\n",
+        canvas_w, canvas_h, canvas_w, canvas_h, canvas_w, canvas_h);
+
+    g_string_append_printf(out,
+        "<text x=\"%.1f\" y=\"%.1f\" font-size=\"14\" font-weight=\"bold\" "
+        "text-anchor=\"middle\">OMCI Sequence Diagram</text>\n",
+        canvas_w / 2.0, SEQ_MARGIN * 0.6);
+
+    /* Lifelines, dashed, spanning from the bottom of the top boxes to the
+     * top of the bottom boxes. */
+    g_string_append_printf(out,
+        "<line x1=\"%.1f\" y1=\"%.1f\" x2=\"%.1f\" y2=\"%.1f\" stroke=\"#333333\" "
+        "stroke-width=\"1\" stroke-dasharray=\"4,3\"/>\n",
+        olt_x, (double) SEQ_MARGIN + SEQ_HEADER_H, olt_x, canvas_h - SEQ_MARGIN - SEQ_HEADER_H);
+    g_string_append_printf(out,
+        "<line x1=\"%.1f\" y1=\"%.1f\" x2=\"%.1f\" y2=\"%.1f\" stroke=\"#333333\" "
+        "stroke-width=\"1\" stroke-dasharray=\"4,3\"/>\n",
+        onu_x, (double) SEQ_MARGIN + SEQ_HEADER_H, onu_x, canvas_h - SEQ_MARGIN - SEQ_HEADER_H);
+
+    /* Top and bottom OLT/ONU boxes. */
+    {
+        double top_y = SEQ_MARGIN;
+        double bot_y = canvas_h - SEQ_MARGIN - SEQ_HEADER_H;
+        const struct { double x; const char *label; } ends[2] = {
+            { olt_x, "OLT" }, { onu_x, "ONU" }
+        };
+        guint ei;
+
+        for (ei = 0; ei < 2; ei++) {
+            g_string_append_printf(out,
+                "<rect x=\"%.1f\" y=\"%.1f\" width=\"%.0f\" height=\"%.0f\" fill=\"#EFEFEF\" "
+                "stroke=\"black\" stroke-width=\"1\"/>\n",
+                ends[ei].x - SEQ_HEADER_W / 2.0, top_y, (double) SEQ_HEADER_W, (double) SEQ_HEADER_H);
+            g_string_append_printf(out,
+                "<text x=\"%.1f\" y=\"%.1f\" font-size=\"13\" font-weight=\"bold\" "
+                "text-anchor=\"middle\">%s</text>\n",
+                ends[ei].x, top_y + SEQ_HEADER_H / 2.0 + 4.5, ends[ei].label);
+
+            g_string_append_printf(out,
+                "<rect x=\"%.1f\" y=\"%.1f\" width=\"%.0f\" height=\"%.0f\" fill=\"#EFEFEF\" "
+                "stroke=\"black\" stroke-width=\"1\"/>\n",
+                ends[ei].x - SEQ_HEADER_W / 2.0, bot_y, (double) SEQ_HEADER_W, (double) SEQ_HEADER_H);
+            g_string_append_printf(out,
+                "<text x=\"%.1f\" y=\"%.1f\" font-size=\"13\" font-weight=\"bold\" "
+                "text-anchor=\"middle\">%s</text>\n",
+                ends[ei].x, bot_y + SEQ_HEADER_H / 2.0 + 4.5, ends[ei].label);
+        }
+    }
+
+    /* One row per kept event. */
+    y = SEQ_MARGIN + SEQ_HEADER_H;
+    for (f = wmem_list_head(events); f != NULL; f = wmem_list_frame_next(f)) {
+        const omci_sequence_event_t *ev = (const omci_sequence_event_t *) wmem_list_frame_data(f);
+        gboolean is_nok = (ev->ak == 1 && ev->have_result && ev->result_code != 0);
+        gboolean is_delete_req = (ev->ar == 1 && ev->msg_type == 6);
+        gboolean red = is_nok || is_delete_req;
+        double row_h = SEQ_ROW_H + (is_nok ? SEQ_ERROR_EXTRA_H : 0);
+        double arrow_y = y + row_h - (is_nok ? SEQ_ERROR_EXTRA_H : 0) - 14;
+        double label_y = arrow_y - 6;
+        double x_from, x_to;
+        GString *label = g_string_new(NULL);
+        GString *esc = g_string_new(NULL);
+
+        seq_append_class_name(label, ev->me_class);
+        if (ev->ar == 1) {
+            g_string_append_printf(label, " | %s", seq_op_str(ev->msg_type));
+            x_from = olt_x; x_to = onu_x;
+        } else {
+            g_string_append(label, is_nok ? " | NOK" : " | OK");
+            x_from = onu_x; x_to = olt_x;
+        }
+
+        xml_escape_into(esc, label->str);
+        g_string_append_printf(out,
+            "<path d=\"M%.1f,%.1f L%.1f,%.1f\" fill=\"none\" stroke=\"#333333\" "
+            "stroke-width=\"1.5\"%s marker-end=\"url(#seqarrow)\"/>\n",
+            x_from, arrow_y, x_to, arrow_y, (ev->ak == 1) ? " stroke-dasharray=\"6,4\"" : "");
+        g_string_append_printf(out,
+            "<text x=\"%.1f\" y=\"%.1f\" font-size=\"12\" text-anchor=\"middle\"%s>%s</text>\n",
+            (olt_x + onu_x) / 2.0, label_y, red ? " fill=\"#CC0000\"" : "", esc->str);
+
+        if (is_nok) {
+            GString *reason = g_string_new(NULL);
+            GString *reason_esc = g_string_new(NULL);
+
+            g_string_append_printf(reason, "Error: %s", omci_result_code_str(ev->result_code));
+            xml_escape_into(reason_esc, reason->str);
+            g_string_append_printf(out,
+                "<text x=\"%.1f\" y=\"%.1f\" font-size=\"10\" font-style=\"italic\" "
+                "text-anchor=\"middle\" fill=\"#CC0000\">%s</text>\n",
+                (olt_x + onu_x) / 2.0, arrow_y + SEQ_ERROR_EXTRA_H - 4, reason_esc->str);
+
+            g_string_free(reason, TRUE);
+            g_string_free(reason_esc, TRUE);
+        }
+
+        g_string_free(label, TRUE);
+        g_string_free(esc, TRUE);
+
+        y += row_h;
+    }
+
+    g_string_append(out, "</svg>\n");
+
+    fp = fopen(out_path, "w");
+    if (fp == NULL) {
+        report_failure("omci: could not write %s: %s", out_path, g_strerror(errno));
+    } else {
+        fwrite(out->str, 1, out->len, fp);
+        fclose(fp);
+    }
+
+    g_string_free(out, TRUE);
     return TRUE;
 }

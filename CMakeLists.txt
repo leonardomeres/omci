@@ -10,6 +10,8 @@ add_library(omci MODULE
     src/packet-omci-tibit.c
     src/packet-omci-brcm.c
     src/omci-relationship.c
+    src/omci-sequence.c
+    src/omci-flowgraph.c
     src/omci-svg.c
     src/omci-menu.c
     src/omci-me-anig.c

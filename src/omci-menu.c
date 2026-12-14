@@ -81,6 +81,19 @@ relationship_diagram_complete_cb(ext_menubar_gui_type gui_type _U_, gpointer gui
     relationship_diagram_run(FALSE);
 }
 
+static void
+sequence_diagram_cb(ext_menubar_gui_type gui_type _U_, gpointer gui_object _U_, gpointer user_data _U_)
+{
+    /* Same no-capture-loaded handling as relationship_diagram_run():
+     * omci_svg_generate_sequence() reports and bails out cleanly when
+     * nothing has been seen yet. */
+    char *path = g_strdup_printf("%s%comci_sequence.svg", g_get_tmp_dir(), G_DIR_SEPARATOR);
+
+    if (omci_svg_generate_sequence(path))
+        open_in_viewer(path);
+    g_free(path);
+}
+
 void
 omci_menu_register(int proto_omci)
 {
@@ -94,4 +107,7 @@ omci_menu_register(int proto_omci)
     ext_menubar_add_entry(menu, "Relationship Diagram (Complete)...",
                            "Draw every tracked ME and pointer for the current capture",
                            relationship_diagram_complete_cb, NULL);
+    ext_menubar_add_entry(menu, "Sequence Diagram...",
+                           "Draw the OLT/ONU Create, Set, Delete and Set Table message sequence for the current capture",
+                           sequence_diagram_cb, NULL);
 }
