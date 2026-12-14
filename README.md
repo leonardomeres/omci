@@ -53,6 +53,66 @@ for a view like this:
 
 ![Wireshark packet list and attribute tree for an OMCI Set request/response](docs/wireshark-view.png)
 
+## Diagrams
+
+A **Tools → OMCI** menu is added to Wireshark's menubar, with entries that
+turn the current capture's OMCI traffic into a diagram: a relationship
+graph of the ME instances the capture created, or a sequence diagram of
+the Create/Set/Delete/Set Table messages exchanged. That same message
+stream is also available in Wireshark's own native Flow Graph dialog.
+
+### Relationship Diagram
+
+**Tools → OMCI → Relationship Diagram (Simplified / Complete)...** renders
+every ME instance the capture has created and the pointers between them
+(explicit, like a GEM port's T-CONT pointer, and implicit, like a VLAN
+Tagging Filter's same-instance-number link to its MAC Bridge Port) as an SVG
+graph, opened in your default viewer. Box color shows who created each
+instance — OLT, ONU, or ONU-created-then-OLT-Set — and *Simplified* narrows
+the graph to the 16 ME classes most relevant to a service's data path;
+*Complete* draws every tracked ME and pointer. This mirrors the companion
+`omci_tools` Go reporting tool's `GenerateRelationshipDiagram`, rendered
+natively in C instead of shelling out to PlantUML/the JVM.
+
+### Sequence Diagram
+
+**Tools → OMCI → Sequence Diagram...** renders the capture's Create, Set,
+Delete and Set Table messages, in the order they were sent, as a classic
+two-lifeline sequence diagram (OLT on the left, ONU on the right) — again
+an SVG opened in your default viewer, so it can be saved, printed or shared
+like any other image:
+
+![OMCI sequence diagram, OLT and ONU lifelines with request/response arrows](docs/sequence-diagram.png)
+
+- A solid arrow with a centered `ClassName | OP` label for each request
+  (red text for a Delete).
+- A dashed arrow back with `ClassName | OK` for a clean acknowledgement, or
+  a red `ClassName | NOK` plus the G.988 Result/Reason text underneath for
+  a rejected one.
+- An ME class outside the dissector's known set still appears, labeled
+  `<class id> Unknown ME`, instead of being silently dropped.
+
+Only Create/Set/Delete/Set Table belong on this diagram — Get, MIB
+Upload/Reset, Alarms and so on are intentionally left off, matching
+omci_tools' own `GenerateSequenceDiagram`.
+
+### Native Flow Graph ("OMCI" flow type)
+
+The same Create/Set/Delete/Set Table messages are also registered as an
+**OMCI** entry in Wireshark's own **Statistics → Flow Graph** dialog (set
+its "Flow type" dropdown to **OMCI**). Unlike the SVG above, every row here
+is already clickable — selecting a row selects that packet, and
+double-clicking jumps straight to it in the packet list, since that is the
+Flow Graph dialog's own built-in behavior for any registered flow type:
+
+![Wireshark's native Flow Graph dialog, Flow type set to OMCI, with two red NOK rows](docs/flow-graph.png)
+
+Rows use the identical label text and red NOK/Delete styling as the SVG
+diagram, and a NOK row's Result/Reason text appears in the dialog's own
+Comment column. (Red styling only shows when Wireshark's **View → Colorize
+Packet List** is enabled, since that is what the Flow Graph dialog itself
+checks before applying a row's color.)
+
 ## Building
 
 Requires `libwireshark-dev` (matching your installed Wireshark's major.minor
