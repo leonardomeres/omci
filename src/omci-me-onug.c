@@ -57,6 +57,28 @@ static const value_string onug_credentials_status[] = {
     { 0, NULL }
 };
 
+/* Attribute 3 (Serial number, 8 bytes): the first four bytes are an
+ * ASCII-encoded vendor ID, the last four are a vendor-controlled binary
+ * serial number, not ASCII - printing the whole field as a string garbles
+ * the binary half. Render it the conventional way: the vendor ID as text
+ * directly followed by the binary half as 8 hex digits. */
+static proto_item *
+fmt_onug_serial_number(proto_tree *tree, tvbuff_t *tvb, packet_info *pinfo _U_,
+                        guint32 offset, guint16 length, int hf_attr)
+{
+    char vendor_id[5];
+    guint32 serial = tvb_get_ntohl(tvb, offset + 4);
+
+    vendor_id[0] = (char) tvb_get_guint8(tvb, offset);
+    vendor_id[1] = (char) tvb_get_guint8(tvb, offset + 1);
+    vendor_id[2] = (char) tvb_get_guint8(tvb, offset + 2);
+    vendor_id[3] = (char) tvb_get_guint8(tvb, offset + 3);
+    vendor_id[4] = '\0';
+
+    return proto_tree_add_bytes_format_value(tree, hf_attr, tvb, offset, length, NULL,
+                                               "%s%08X", vendor_id, serial);
+}
+
 /* Attribute 9 (ONU survival time): milliseconds. */
 static proto_item *
 fmt_onug_onu_survival_time(proto_tree *tree, tvbuff_t *tvb, packet_info *pinfo _U_,
@@ -98,7 +120,7 @@ fmt_onug_extended_tc_layer_options(proto_tree *tree, tvbuff_t *tvb, packet_info 
 static const omci_attribute_t onug_attrs[16] = {
     { &hf_onug_vendor_id,                 4, NULL },
     { &hf_onug_version,                  14, NULL },
-    { &hf_onug_serial_number,             8, NULL },
+    { &hf_onug_serial_number,             8, fmt_onug_serial_number },
     { &hf_onug_traffic_management_option, 1, NULL },
     { &hf_onug_deprecated,                1, NULL },
     { &hf_onug_battery_backup,            1, NULL },
@@ -128,7 +150,7 @@ omci_me_onug_register(int proto_omci)
           { "Version", "omci.onug.version", FT_STRINGZPAD, BASE_NONE,
             NULL, 0x0, NULL, HFILL } },
         { &hf_onug_serial_number,
-          { "Serial number", "omci.onug.serial_number", FT_STRINGZPAD, BASE_NONE,
+          { "Serial number", "omci.onug.serial_number", FT_BYTES, BASE_NONE,
             NULL, 0x0, NULL, HFILL } },
         { &hf_onug_traffic_management_option,
           { "Traffic management option", "omci.onug.traffic_management_option", FT_UINT8, BASE_DEC,
